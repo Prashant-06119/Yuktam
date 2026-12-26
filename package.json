@@ -1,0 +1,14 @@
+{
+  "name":"yuktam-ai",
+  "version":"0.3.0",
+  "private":true,
+  "engines":{"node":">=24"},
+  "scripts":{
+    "start":"node --env-file-if-exists=.env server.js",
+    "test":"node --test",
+    "build":"node build.js",
+    "doctor":"node --env-file-if-exists=.env setup.js",
+    "check:connections":"node --env-file-if-exists=.env verify-connections.js",
+    "models":"node --env-file-if-exists=.env setup.js models"
+  }
+}

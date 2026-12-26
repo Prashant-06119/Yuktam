@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Founder · YUKTAM AI</title>
+<style>*{box-sizing:border-box} :root{color-scheme:dark;--gold:#edcf93;--text:#f9f7f0;--muted:#a5b3c9;--line:#29374a;--mint:#96dabb}
+body{background:#071222;color:var(--text);margin:0;font:15px/1.5 Arial,Helvetica,sans-serif;background-image:radial-gradient(ellipse at 80% 16%,#14264088,transparent 48%)}
+header{border-bottom:1px solid #ffffff16;background:#071222bd}
+nav,main{width:min(1120px,91%);margin:auto}
+nav,.row,footer,button,.brand,.mode,.kicker,#actions{display:flex;align-items:center}
+nav{height:76px;gap:22px}.brand{letter-spacing:3px;font-weight:700;font-size:19px;gap:11px}.brand svg,em,.link,.kicker{color:var(--gold)}
+.division{padding-left:22px;border-left:1px solid var(--line);font-size:16px;color:#d0d9e6}
+.space{flex:1}button,summary{cursor:pointer;transition:.2s}button{border:0;background:none;color:inherit;font:inherit;gap:9px;padding:0;justify-content:center}
+button:disabled{cursor:default}button:not(:disabled):hover{color:#fff3c8;filter:brightness(1.09)}button:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+.outline,#actions button{border:1px solid #36475d;border-radius:9px;padding:9px 15px;font-size:14px}.outline:hover,#actions button:hover{background:#192d46}
+.mode{font-size:13px;color:#cfdae8}.mode i{background:var(--mint);border-radius:50%;width:7px;height:7px;box-shadow:0 0 10px #96dabb66}
+.intro{padding:47px 0 38px;position:relative;isolation:isolate}
+canvas{position:absolute;inset:0 0 0 auto;width:46%;height:100%;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 26%,#000 90%,transparent)}
+.kicker,#count,footer{letter-spacing:1.8px;font:11px/1.5 'Courier New',monospace;text-transform:uppercase}
+.kicker b{height:1px;width:27px;background:var(--gold);margin-right:11px}
+h1,h2,h3,p{margin:0}h1{font-weight:500;font-size:clamp(50px,5.4vw,80px);line-height:1.06;margin:12px 0;letter-spacing:-.059em}em{font:italic 1.05em Georgia,serif;letter-spacing:-.055em}
+p,small,footer{color:var(--muted)}.intro p{font-size:16px;max-width:59%}
+.grid{display:grid;grid-template-columns:1.42fr 1fr;gap:22px;align-items:start}
+.panel,dialog{background:#0d1b2e;border:1px solid var(--line);border-radius:20px;padding:28px 30px;min-width:0;box-shadow:0 15px 60px #01081324}
+.row{justify-content:space-between;gap:10px}h2{font-size:22px;font-weight:500;letter-spacing:-.6px}.link{font-size:13px;font-weight:500}
+label,legend,summary{display:block;font-size:14px;color:#e1e6ef;margin:20px 0 8px}
+textarea,input{display:block;border:1px solid #30435c;background:#081526;width:100%;color:inherit;padding:13px 14px;font:15px/1.5 inherit;font-family:inherit;font-size:15px;line-height:1.5;border-radius:10px;outline:none;resize:vertical}
+textarea:focus,input:focus{border-color:var(--gold)}::placeholder{color:#8494ab}
+fieldset{border:0;border-top:1px solid var(--line);padding:0;margin:23px 0 0;min-width:0}legend{padding:0 12px 0 0;margin:0}
+small{font:12px Arial,sans-serif;margin-left:6px}.prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.prices label{color:var(--muted);font-size:13px;margin:12px 0 0}.prices input{margin-top:7px;padding:10px 12px}
+summary{display:flex;align-items:center;margin:20px 0 0}summary:before{content:'+';font-size:18px;color:var(--gold);margin-right:10px}details[open] summary:before{content:'−'}
+details p,#engine p,dialog p,.caption,#subject{font-size:14px;line-height:1.6;margin:9px 0 13px}
+button.primary,#actions .primary{background:var(--gold);color:#101829;border:0;border-radius:10px;padding:14px 22px;font-weight:600}
+button.primary:hover,#actions .primary:hover{color:black;background:#f8dba8}
+#start{width:100%;margin-top:20px;position:relative}#start span{font-size:22px;position:absolute;right:19px}
+.caption{font-size:12px;margin:12px 0 0;text-align:center}
+#count{color:var(--muted);letter-spacing:1px}#team{margin:19px 0 15px}.role{position:relative;gap:16px;text-align:left;width:100%;border-radius:10px;justify-content:flex-start;padding:14px 0}
+.role:not(:last-child):after{content:'';position:absolute;left:21px;top:calc(50% + 22px);height:calc(50% + 2px);border-left:1px dashed #53617b}
+.role .glyph{display:grid;place-items:center;flex:none;width:44px;height:44px;color:var(--gold);background:#17273b;border:1px solid #344357;border-radius:14px}
+.role strong,#engine strong{font-weight:500;font-size:16px}.role small{display:block;margin:3px 0 0;font-size:13px;line-height:1.45}
+.role.ready .glyph{border-color:#457667;color:var(--mint)}.role.selected strong,.role.active strong{color:var(--gold)}
+.role.active .glyph{animation:pulse 1s infinite alternate}@keyframes pulse{to{box-shadow:0 0 16px #edcf9350}}
+#engine{border-top:1px solid var(--line);padding-top:20px}#engine p{font-size:13px}
+footer{gap:17px;padding:24px 0 30px;letter-spacing:1px}footer button{margin-left:auto;text-transform:none;letter-spacing:0}
+dialog{width:min(480px,94%);color:inherit;max-height:85vh}dialog::backdrop{background:#030b17b8;backdrop-filter:blur(4px)}
+#close{font-size:25px}.history{padding:14px 0;border-top:1px solid var(--line);justify-content:space-between;gap:12px;display:flex}.history button{text-align:left;overflow-wrap:anywhere}.history small{margin:6px 0 0;display:block}
+#dialogBody{margin-top:18px}#dialogBody .primary{margin-top:16px}#dialogBody p{overflow-wrap:anywhere}
+#actions{flex-wrap:wrap;gap:12px;margin-top:20px}#error{background:#502830;border-radius:10px;padding:16px;margin-bottom:15px}#detail,#subject{overflow-wrap:anywhere}
+#detail{border-top:1px solid var(--line);padding-top:20px}h3{font-size:23px;font-weight:500;color:var(--gold)}#detail strong{display:block;font-size:13px;color:#afc6e2;margin-top:18px}#detail p{margin-top:5px;color:#f1f3fa;white-space:pre-wrap}
+#detail .warn{padding:14px;background:#1c2c40;border-radius:10px;margin-top:22px;font-size:14px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}.intro{padding:34px 0}.intro p{max-width:76%}canvas{opacity:.6;width:40%}.panel{padding:24px}.role{padding:10px 0}nav{gap:14px}}
+@media(max-width:600px){nav{height:62px;gap:8px}.brand{font-size:14px;gap:5px;letter-spacing:1.6px}.brand svg{width:23px}.division,footer span,.outline svg{display:none}.outline{padding:7px 10px;font-size:12px}.mode{font-size:12px;gap:6px}canvas{opacity:.3;width:65%}.intro{padding:28px 0}.intro p{font-size:14px;max-width:95%}h1{font-size:11.3vw}.panel{padding:19px 16px}h2{font-size:19px}.prices{gap:7px}.prices label{font-size:12px}.prices input{padding:9px 6px}input,textarea{font-size:16px}.link{font-size:12px}.role small{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}.brand{color:inherit;text-decoration:none}.source{display:block;color:var(--gold);padding:8px 0;overflow-wrap:anywhere}
+#dialogBody button,#dialogBody input{margin:10px 0}
+#web{display:inline-block;width:auto;accent-color:var(--gold)}
+#webLabel{cursor:pointer}#detail strong{overflow-wrap:anywhere}
+@media(max-width:730px){nav{flex-wrap:wrap;height:auto;padding:12px 0}#account{order:4}nav .space{display:none}.brand{margin-right:auto}}
+#handoff{border-left:2px solid var(--gold);padding:8px 14px;margin-top:16px;color:#d3e5ff;background:#162941;border-radius:0 10px 10px 0;font-size:14px}
+#privacy-link{color:var(--gold)}
+button.primary,#actions .primary{border-radius:28px;background:linear-gradient(125deg,#f9e6bb,#e5bb74 70%,#f6d59d)}
+@media(max-width:400px){.role{gap:10px}.brand{font-size:13px}.role strong{font-size:15px}.panel{padding:16px}.row{flex-wrap:wrap}}
+.history{display:flex;align-items:center;gap:12px}.history>button:first-child{flex:1 1 auto;min-width:0}.history>button:nth-child(2){flex:0 0 auto;white-space:nowrap;overflow-wrap:normal}</style>
+</head>
+<body>
+<header><nav><a class="brand" href="/" aria-label="YUKTAM home"><svg width="32" height="34" viewBox="0 0 34 36" fill="none" stroke="currentColor" stroke-width="3.8"><path d="M2 4L14 19V33M32 4L20 19V33M10 3L17 12L24 3"/></svg>YUKTAM</a><span class="division">Founder</span>
+<div class="space"></div><button class="outline" id="account" hidden>Sign in</button><button class="mode" id="settings"><i></i><span id="mode">Offline tools</span></button>
+<button id="history" class="outline"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2"/></svg>History</button></nav></header>
+<main>
+<section class="intro"><canvas aria-hidden="true"></canvas><div class="kicker"><b></b> Founder workspace</div>
+<h1>Start with <em>an idea.</em></h1>
+<p>Turn a rough idea into a product brief, a pilot plan and a working tracker prototype.</p></section>
+<div id="error" role="alert" hidden></div>
+<div class="grid">
+<section class="panel" id="editor">
+<div class="row"><h2>Founder brief</h2><button class="link" id="example">↗ &nbsp; Try Life Pilot</button></div>
+<div id="handoff" role="status" hidden></div><form autocomplete="off">
+<label for="idea">What do you want to build?</label>
+<textarea id="idea" required minlength="10" maxlength="750" placeholder="Describe the problem and how you want to solve it…" rows="3"></textarea>
+<label for="audience">Who is it for?</label>
+<input id="audience" required minlength="2" maxlength="150" placeholder="e.g. Indian students preparing for JEE">
+<fieldset><legend>Monthly assumptions <small>INR</small></legend>
+<div class="prices">
+<label>Price / user<input type="number" min=".01" max="10000000" step=".01" id="price" required value="299"></label>
+<label>Cost / user<input type="number" min="0" max="10000000" step=".01" id="cost" required value="60"></label>
+<label>Fixed costs<input type="number" min="0" max="10000000" step=".01" id="fixed" required value="3000"></label>
+</div></fieldset>
+<details id="sources"><summary>Research notes <small>Optional</small></summary>
+<p>Paste one excerpt per line, including its source. Links aren't opened. Use non-sensitive notes only.</p>
+<textarea id="notes" maxlength="5000" rows="4" aria-label="Research notes" placeholder="Interview or article title — relevant excerpt"></textarea>
+</details>
+<label hidden id="webLabel"><input id="web" type="checkbox"> Search with Tavily using the idea and audience</label><button id="start" class="primary" type="submit">Run workflow <span>→</span></button>
+<p class="caption" id="privacy"></p><p class="caption">Check model output and sources before sharing. <a href="/privacy" id="privacy-link">Data use</a></p>
+</form></section>
+<section id="results" class="panel" hidden><div class="row"><h2 id="status"></h2><button id="edit" class="link">Edit brief</button></div>
+<p id="subject"></p><div id="detail"></div><div id="actions"></div><p class="caption" id="usage"></p></section>
+<aside class="panel"><div class="row"><h2>Agent team</h2><span id="count">05 roles</span></div><div id="team"></div>
+<section id="engine"><strong>How it runs</strong><p id="about"></p><button id="configure" class="link">Model settings ↗</button></section></aside>
+</div>
+<footer>YUKTAM AI <span>Many Minds. One Mission.</span><button id="reset" class="link">+ New brief</button></footer>
+</main>
+<dialog><div class="row"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close">×</button></div><section id="dialogBody"></section></dialog>
+<script>/* Same orchestration contract for the offline browser and the Node worker. */
+const Forge = (() => {
+  const roles = [
+    ['Researcher','Rank your sources and identify gaps.', 'Summarize the strongest problem signal and the biggest missing evidence. Cite an applicable supplied source ID like [S1] for each observed fact. Explicitly flag assumptions.'],
+    ['Product lead','Scope one feature for the first release.', 'Based on the researcher, choose a narrow user job and one concrete feature. Supply a pass/fail test and an explicit exclusion.'],
+    ['Pricing analyst','Calculate break-even and test a price.', 'Use the supplied computed economics as authoritative. Suggest a concrete paid experiment and a cost risk. Do not change the numbers or assume customers exist.'],
+    ['Launch planner','Design a seven-day demand test.', 'Propose a seven-day manual pilot for the chosen feature. Specify recruitment, a non-leading question and a numerical decision rule. Do not claim the pilot happened.'],
+    ['Copywriter','Draft a downloadable landing page.', 'Write credible landing page copy consistent with the approved plan. Use plain language and a short product-specific headline. Describe a pilot. Avoid unsupported claims, invented results and fake urgency.']
+  ]
+  const fields = [
+    ['Assessment','Missing evidence'],['First feature','Acceptance test','Out of scope'],
+    ['Price test','Cost risk'],['Recruitment','Interview question','Pilot','Decision rule'],
+    ['Headline','Description','Invitation']
+  ]
+  const books = [
+    ['study student students college school exam preparation revision JEE NEET focus study timetable learning homework distraction education पढ़ाई class lessons career syllabus productivity pomodoro',
+      'a distraction-free study session','Turn one assignment into a timed focus session and record what was completed.','Start a 25-minute session, leave and return, then see the remaining time and one completion record.','App blocking and course recommendations','a class or exam preparation group','Finish one study session on three different days','Finish the study session you planned.'],
+    ['invoice invoices freelance freelancers clients billing payment payments proposal agency crm client management projects leads outreach sales proposals followup followups cashflow',
+      'a client follow-up','Show overdue client actions and draft the next follow-up for review.','Add a due date in the past, see the client in Overdue, and approve a draft without sending it.','Automated sending and payment collection','a freelance or agency owners’ group','Review at least two overdue items and use one draft','Keep client follow-ups from slipping.'],
+    ['booking bookings appointment appointments salon clinics doctor dentist calendar patients schedule reservations reschedule yoga coaches slots',
+      'an appointment request','Show one provider’s available slots and let a visitor request one.','Two visitors select the same time. Only one request reserves that slot.','Payments and external calendar sync','a local network of service providers','Process three appointment requests and count conflicts','Make the next booking easier.'],
+    ['recycling waste eco garbage citizen litter civic cleanup municipal pollution complaint report trash plastic compost sustainability',
+      'a local waste report','Collect one location description and waste type, then show a reference number with status.','Submit a report, update it as staff and see the new status under the same reference.','City-wide routing and reward points','a neighbourhood association','Track one report from submission to a confirmed update','See what happens after you report waste.'],
+    ['inventory stock retail shop ecommerce store sellers orders products shopkeepers kirana supply sales groceries restaurant food items',
+      'a stock check','List items below their reorder threshold and prepare a restock list.','Reduce one item below its threshold and verify it appears exactly once on the list.','Supplier integrations and automated purchasing','a local merchants’ group','Check the list before placing two real orders','Know what needs restocking.'],
+    ['hiring hire jobs job resumes resume career interviews hiring recruiters candidates employment applications portfolio internship internships',
+      'a job application','Turn a job description into a skills checklist linked to evidence in a résumé.','Paste one role and a résumé and confirm missing skills are marked as gaps, never invented.','Auto-applying and applicant scoring','a job seekers’ community','Review the checklist before submitting two applications','Find the gaps before you apply.'],
+    ['founder founders startup startups saas entrepreneur entrepreneur validation business builder mvp competitor research market agent agents',
+      'a startup validation decision','Turn one founder brief and source notes into a testable offer with a decision rule.','Submit a brief without evidence and confirm the report explicitly flags the missing evidence.','Autonomous deployment and paid advertising','a founder community','Run one experiment and return with a customer response','Test the idea before building the business.']
+  ]
+  const stop = new Set('an the to for and is by of on or that at a in with my our we who you this want build app platform ai based using help users helps can from your mobile tool how'.split(' '))
+  function tokens(s){return s.toLowerCase().normalize('NFKC').match(/[\p{L}\p{N}\p{M}]+/gu)?.filter(w=>w.length>1&&!stop.has(w))||[]}
+  function select(brief){
+    const words=new Set(tokens(brief.idea+' '+brief.audience))
+    const top=books.map(b=>[tokens(b[0]).filter(t=>words.has(t)).length,b]).sort((a,b)=>b[0]-a[0])[0]
+    const subject=brief.idea.slice(0,110)
+    return top[0]?top[1].slice(1):['the proposed task','Offer a manual trial of “'+subject+'”. Collect one request, prepare the result by hand and let the requester rate it.','A participant submits one real request and can accept the result or specify one change.','Accounts, automation and integrations','an opt-in group for '+brief.audience,'Submit a real request and ask for a second result','Try a guided pilot for '+brief.audience.slice(0,55)+'.']
+  }
+  function evidence(b){
+    const docs=b.notes.split(/\n/).map(x=>x.trim()).filter(Boolean).map((text,i)=>({id:'S'+(i+1),text,terms:tokens(text)}))
+    const query=[...new Set(tokens(b.idea+' '+b.audience))]
+    const df=query.map(t=>docs.filter(d=>d.terms.includes(t)).length)
+    // BM25 ranking over the provided notes only. Never infer truth from relevance.
+    const avg=docs.reduce((a,d)=>a+d.terms.length,0)/docs.length||1
+    return docs.map(d=>({id:d.id,text:d.text,score:query.reduce((s,t,i)=>{
+      const f=d.terms.filter(x=>x===t).length
+      return s+Math.log(1+(docs.length-df[i]+.5)/(df[i]+.5))*f*2.2/(f+1.2*(.25+.75*d.terms.length/avg))
+    },0)})).sort((x,y)=>y.score-x.score).filter(d=>d.score>0).slice(0,5).map(({id,text})=>({id,text}))
+  }
+  function money(b){
+    const cash=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})
+    const p=Math.round(b.price*100),v=Math.round(b.cost*100),f=Math.round(b.fixed*100),m=p-v
+    return {'Monthly price':cash(p/100),'Contribution per customer':cash(m/100)+' after '+cash(v/100)+' variable cost',
+      'Break-even':m>0?Math.ceil(f/m)+' paying customers at '+cash(f/100)+' fixed cost per month':'No positive contribution. Increase price or cut variable costs before scaling.'}
+  }
+  function validate(b){
+    if(!b||typeof b!=='object')throw Error('Missing brief.')
+    const clean={}
+    for(const [key,min,max] of [['idea',10,750],['audience',2,150],['notes',0,5000]]){
+      if(typeof b[key]!=='string'||b[key].trim().length<min||b[key].length>max)throw Error('Check '+key+' ('+min+'–'+max+' characters).')
+      clean[key]=b[key].trim()
+    }
+    for(const key of ['price','cost','fixed']){
+      const n=b[key]
+      if(!Number.isFinite(n)||n<0||n>10000000||Math.abs(n*100-Math.round(n*100))>.00001)throw Error('Enter a valid monthly amount in rupees.')
+      clean[key]=n
+    }
+    if(clean.price===0)throw Error('Enter a positive trial price.')
+    return clean
+  }
+  function check(i,answer,refs){
+    const keys=fields[i]
+    if(!answer||typeof answer!=='object'||Object.keys(answer).length!==keys.length||keys.some(k=>typeof answer[k]!=='string'||!answer[k].trim()||answer[k].length>1200))throw Error('Agent output did not match the required fields.')
+    const ids=Object.values(answer).join(' ').match(/\[S\d+\]/g)||[]
+    if(ids.some(id=>!refs.some(r=>'['+r.id+']'===id))||(!i&&refs.length&&!ids.length))throw Error('Source references missing or unknown. Review notes and retry.')
+    return Object.fromEntries(keys.map(k=>[k,answer[k].trim()]))
+  }
+  function local(i,b,refs,prior){
+    const [job,feature,accept,cut,group,action,title]=select(b)
+    const data=[
+      [refs.length?'Review '+refs.map(x=>'['+x.id+']').join(', ')+' for evidence about '+job+'. Keyword overlap alone does not establish demand.':'No matching source notes. Treat the need for '+job+' as a hypothesis.',
+       'Ask '+b.audience+' for the last example, the workaround used and its cost. Record a concrete commitment before assuming demand.'],
+      [feature,accept,cut],
+      ['Offer a manually delivered pilot to five people at '+money(b)['Monthly price']+' per month. Count paid commitments separately from expressions of interest.',
+       b.price<=b.cost?'Each additional customer contributes zero or less. Try a smaller scope first.':'Track support time, model usage and payment fees per trial. Recalculate with observed costs.'],
+      ['Days 1–2 · Recruit five volunteers from '+group+'. Ask permission before contacting anyone.',
+       'Walk me through the last time you handled '+job+'. What did you do, how long did it take and what did you pay?',
+       'Days 3–6 · '+(prior[1]?.['First feature']||feature)+' Success event — '+action.toLowerCase()+'.',
+       'Day 7 · Continue only if 3 of 5 complete the task and 2 agree to pay '+money(b)['Monthly price']+' monthly. Otherwise revisit the audience or task. A small pilot is directional.'],
+      [title,'A small pilot for '+b.audience+'. '+(prior[1]?.['First feature']||feature),
+       'Interested in a trial at '+money(b)['Monthly price']+' a month? Tell us about the last time you handled '+job+'.']
+    ][i]
+    return Object.fromEntries(fields[i].map((k,n)=>[k,data[n]]))
+  }
+  // Only these two side-effect-free tools may be called, once per eligible role.
+  function tool(i,request,ctx,b){
+    if(i===0&&request.tool==='search_notes'&&typeof request.query==='string'&&request.query.trim()&&request.query.length<=160){
+      const hits=evidence({...b,idea:request.query,audience:''})
+      for(const hit of hits)if(!ctx.matchedNotes.some(x=>x.id===hit.id))ctx.matchedNotes.push(hit)
+      return {tool:'search_notes',query:request.query,found:hits.map(x=>x.id)}
+    }
+    if(i===2&&request.tool==='compare_prices'&&Array.isArray(request.prices)&&request.prices.length>=1&&request.prices.length<=3){
+      return {tool:'compare_prices',alternatives:request.prices.map(price=>money(validate({...b,price})))}
+    }
+    throw Error('Agent output requested an invalid tool or parameter.')
+  }
+  function create(brief,mode='Offline'){
+    return {id:globalThis.crypto.randomUUID(),created:Date.now(),brief:validate(brief),mode,status:'running',steps:[],usage:[],error:''}
+  }
+  async function advance(run,ask){
+    if(run.status!=='running')return
+    const i=run.steps.length,b=run.brief,refs=evidence(b),prior=run.steps
+    for(const x of run.web||[])refs.push(x)
+    for(const x of run.sources||[])if(!refs.some(y=>y.id===x.id))refs.push(x)
+    const context={brief:{...b,notes:undefined},matchedNotes:refs,prior,economics:money(b)}
+    const result=ask?await ask(i,context):local(i,b,refs,prior)
+    if(run.status!=='running')return
+    const answer=check(i,result,refs)
+    if(i===0){
+      run.sources=refs
+      answer['Evidence status']=refs.length?'Supplied or retrieved excerpts. Relevance ranked locally. Verify each claim.':'No relevant excerpts. Demand is unverified.'
+      for(const r of refs)answer['['+r.id+']']=r.text
+    }
+    if(context.toolResult?.tool==='compare_prices'){
+      answer['Alternative price scenarios']=context.toolResult.alternatives.map(row=>row['Monthly price']+' — '+row['Break-even']).join('\n')
+    }
+    prior.push(i===2?{...money(b),...answer}:answer)
+    if(i===3)run.status='review'
+    if(i===4)run.status='complete'
+  }
+  function report(r){
+    return ['YUKTAM • Founder report',new Date(r.created).toISOString(),r.mode+' / '+r.status,r.brief.idea,'Audience — '+r.brief.audience,
+      (r.researchStatus||'No live web search.')+' Proposed pilot only. No outreach or sales. Costs are assumptions. Check claims before sharing.',
+      r.app?'Prototype — '+r.app.name+' · '+r.checks.join(', '):'',...r.steps.map((step,i)=>[roles[i][0].toUpperCase(),...Object.entries(step).map(([k,v])=>k+'\n'+v)].join('\n\n'))].join('\n\n')
+  }
+  return {tool,roles,fields,create,advance,report,check,money,evidence,validate}
+})()
+if(typeof module!=='undefined')module.exports=Forge
+</script><script>/* A restricted app compiler. The model describes data and transitions, never scripts. */
+const Builder=(()=>{
+  const prompt='Build a tiny single-user browser app for the chosen first feature. One central workflow with a list of records, editable status, filters, a numeric total and a goal. Choose positive concrete labels and an appropriate target. Return only this JSON shape with short strings, three unique sequential stages, and a positive number for goal: {"name":"Study tracker","item":"Assignment","metric":"Minutes","goal":120,"stages":["Planned","Studying","Done"],"action":"Add session","color":"teal"}. Color must be teal, blue, amber or violet. No HTML, code or placeholders.'
+  function validate(raw){
+    const str=x=>{
+      if(typeof x!=='string'||!x.trim()||x.length>75||/[<>\u0000-\u001f]/.test(x))throw Error('Use short plain labels.')
+      return x.trim()
+    }
+    if(!Array.isArray(raw?.stages)||raw.stages.length!==3||new Set(raw.stages.map(str)).size!==3)throw Error('Provide three different stages.')
+    if(!Number.isFinite(raw.goal)||raw.goal<=0||raw.goal>1e9)throw Error('Provide a positive numeric goal.')
+    return {name:str(raw.name),item:str(raw.item),metric:str(raw.metric),goal:raw.goal,stages:raw.stages.map(str),action:str(raw.action),color:['blue','amber','violet','teal'].includes(raw.color)?raw.color:'teal'}
+  }
+  function sample(r){
+    const study=/student|study|exam/i.test(r.brief.idea+' '+r.brief.audience)
+    return validate(study?{name:'Study sessions',item:'Assignment',metric:'Minutes',goal:120,stages:['Planned','Studying','Finished'],action:'Add session',color:'teal'}:
+      {name:r.brief.idea.replace(/[<>\u0000-\u001f]/g,' ').trim().slice(0,52)||'Pilot board',item:'Pilot task',metric:'Effort in hours',goal:20,stages:['Planned','In progress','Done'],action:'Add task',color:'blue'})
+  }
+  function transition(rows,op,id,value){
+    if(op==='add'){
+      if(!value.label.trim()||!Number.isFinite(value.n)||value.n<0||value.n>1e9)throw Error('Check your values.')
+      return [...rows,{id,label:value.label.trim(),n:value.n,stage:0}]
+    }
+    if(op==='delete')return rows.filter(x=>x.id!==id)
+    if(op==='move')return rows.map(x=>x.id===id?{...x,stage:(x.stage+1)%3}:x)
+    if(op==='total')return rows.reduce((s,x)=>s+(x.stage===2?x.n:0),0)
+  }
+  function runtime(spec,change,key){
+    const $=x=>document.getElementById(x)
+    const make=(k,t)=>{const e=document.createElement(k);e.textContent=t;return e}
+    let rows=[]
+    try{rows=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(rows))rows=[]}catch{}
+    document.title=$('name').textContent=spec.name
+    document.documentElement.style.setProperty('--accent',({blue:'#bad4ff',amber:'#ffda93',teal:'#88e8c8',violet:'#d0baff'})[spec.color])
+    $('item').textContent=spec.item;$('metric').textContent=spec.metric;$('create').textContent=spec.action
+    for(const stage of spec.stages)$('filter').append(make('option',stage))
+    function draw(){
+      $('list').replaceChildren()
+      const total=change(rows,'total')
+      $('progress').textContent=+total.toFixed(2)+' / '+spec.goal+' '+spec.metric+' · '+spec.stages[2]
+      $('bar').value=Math.min(total/spec.goal,1)
+      const visible=rows.filter(x=>(!$('filter').selectedIndex||$('filter').selectedIndex===x.stage+1)&&x.label.toLowerCase().includes($('search').value.toLowerCase()))
+      for(const x of visible){
+        const row=make('article',''),label=make('div',''),move=make('button','Move to '+spec.stages[(x.stage+1)%3]),del=make('button','Remove')
+        label.append(make('strong',x.label),make('small',spec.stages[x.stage]+' · '+x.n+' '+spec.metric))
+        move.onclick=()=>update('move',x.id)
+        del.onclick=()=>{if(confirm('Remove this entry?'))update('delete',x.id)}
+        row.append(label,move,del);$('list').append(row)
+      }
+      if(!visible.length)$('list').append(make('p',rows.length?'No matching entries.':'Create your first entry above.'))
+    }
+    function update(op,id,data){
+      rows=change(rows,op,id,data)
+      try{localStorage.setItem(key,JSON.stringify(rows))}catch{$('notice').textContent='Session only. Browser storage is disabled.'}
+      draw()
+    }
+    $('form').onsubmit=e=>{
+      e.preventDefault()
+      if(!$('title').value.trim())return
+      $('filter').selectedIndex=0;$('search').value=''
+      update('add',Date.now(),{label:$('title').value,n:$('amount').valueAsNumber});e.target.reset()
+    }
+    $('search').oninput=$('filter').onchange=draw
+    draw()
+  }
+  function compile(raw,id){
+    const spec=validate(raw)
+    if(!/^[a-z0-9-]+$/i.test(id))throw Error('Invalid app ID')
+    const src='('+runtime.toString()+')('+JSON.stringify(spec)+','+transition.toString()+','+JSON.stringify('yk-app-'+id)+')'
+    return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'"><title>Pilot</title>
+<style>*{box-sizing:border-box}body{margin:auto;padding:7vh 5%;max-width:990px;background:#0d1725;color:#f8fbff;font:16px/1.5 system-ui;overflow-wrap:anywhere}h1{font-size:clamp(36px,6vw,68px);line-height:1.06;letter-spacing:-.045em;margin:20px 0}small{color:var(--accent);display:block}form,article,nav{display:flex;gap:12px;flex-wrap:wrap;align-items:end}form,article{background:#172539;padding:20px;border-radius:16px;margin:20px 0}label,article div,nav input{flex:1;min-width:140px}input,button,select{background:#0b1420;color:white;padding:12px;border:1px solid #41516a;border-radius:9px;font:inherit;max-width:100%}label input{width:100%;margin-top:6px}button{cursor:pointer}button:first-of-type{background:var(--accent);color:#0d1725}progress{width:100%;accent-color:var(--accent)}article{align-items:center}</style>
+<small>PERSONAL WORKSPACE</small><h1 id="name"></h1><p id="progress"></p><progress max="1" id="bar"></progress>
+<form id="form"><label><span id="item"></span><input id="title" required maxlength="160"></label><label><span id="metric"></span><input id="amount" type="number" step="0.01" min="0" max="1000000000" required></label><button id="create"></button></form>
+<nav><input id="search" placeholder="Search" aria-label="Search"><select id="filter" aria-label="Filter"><option>All stages</option></select></nav><div id="list"></div><small id="notice">Stored in this browser when available.</small><script>${src.replace(/<\/script/gi,'<\\/script')}<\/script></html>`
+  }
+  function qa(spec,id){
+    const html=compile(spec,id)
+    let rows=transition([],'add',1,{label:'Check',n:7})
+    if(rows.length!==1||rows[0].stage!==0)throw Error('Creation failed')
+    rows=transition(transition(rows,'move',1),'move',1)
+    if(rows[0].stage!==2||transition(rows,'total')!==7||transition(rows,'delete',1).length)throw Error('Transition failed')
+    if(!html.includes('id="form"'))throw Error('Build failed')
+    return ['Create record','Move across stages','Calculate completed total','Remove record']
+  }
+  return {prompt,validate,compile,qa,sample}
+})()
+if(typeof module!=='undefined')module.exports=Builder
+</script><script>'use strict'
+const $=id=>document.getElementById(id)
+const form=document.querySelector('form'),dialog=document.querySelector('dialog')
+let storage='yuktam-founder-v1'
+let config={},useModel=false,current=null,selected=0,poll=null,transient=false,cache=[]
+try{cache=JSON.parse(localStorage.getItem(storage)||'[]')}catch{transient=true}
+function write(){
+  try{localStorage.setItem(storage,JSON.stringify(cache))}catch{transient=true}
+}
+function el(name,text,cls){
+  const e=document.createElement(name);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e
+}
+function button(text,cb,cls){
+  const e=el('button',text,cls);e.type='button';e.onclick=()=>invoke(cb);return e
+}
+async function invoke(cb){
+  $('error').hidden=true
+  try{await cb()}catch(e){dialog.close();$('error').textContent=e.message;$('error').hidden=false;$('error').scrollIntoView({block:'center'})}
+}
+async function api(path,method='GET',body){
+  const r=await fetch('/api/'+path,{method,headers:{'X-Founder':config.token||'','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
+  const json=await r.json()
+  if(r.status===401&&config.email&&!path.startsWith('auth/')){location.reload();throw Error('Session expired. Please sign in again.')}
+  if(!r.ok)throw Error(json.error||'Server request failed.')
+  return json
+}
+function popup(title,...nodes){
+  $('dialogTitle').textContent=title;$('dialogBody').replaceChildren(...nodes);dialog.showModal()
+}
+$('close').onclick=()=>dialog.close()
+function mode(){
+  $('webLabel').hidden=!(useModel&&config.search)
+  $('account').hidden=!config.cloud
+  $('account').textContent=config.email?'My account':'Sign in'
+  $('mode').textContent=useModel?'Model enabled':'Offline tools'
+  $('start').firstChild.textContent=useModel?'Run with model ':'Run workflow '
+  $('privacy').textContent=useModel?'Sends your brief and matching excerpts to '+config.provider+'. Usage fees may apply.':transient?'Session only. Export your report before leaving.':'Runs on this device. No API key or web search.'
+  $('about').textContent=useModel?'Each role calls '+config.model+' on '+config.provider+'. You review the plan before the last call.':'Offline mode uses keyword matching, calculations and templates. Connect a model for AI-generated analysis.'
+}
+function settings(){
+  popup('Execution mode',el('strong','Offline tools'),el('p','Deterministic planning tools. The last 30 runs stay in this browser when local storage is available. No language model is used.'),
+    button('Use offline tools',()=>{useModel=false;mode();dialog.close();if(current)edit(current.brief)},'outline'),
+    el('p',config.model?'Model available — '+config.model+' at '+config.provider+'. Matched notes, your idea, assumptions and earlier outputs are shared with that provider. Up to 12 calls per run, including fallback and the optional developer. Model runs are saved on the server and synced to Supabase in account mode. Tavily search is opt-in.':'Set a provider key and matching model ID in .env and run npm start. Open /founder through the server. Standalone HTML supports offline tools only.'))
+  if(config.cloud&&!config.email)$('dialogBody').append(button('Sign in',account,'primary'))
+  else if(config.model)$('dialogBody').append(button('Enable model calls',()=>{useModel=true;mode();dialog.close();if(current)edit(current.brief)},'primary'))
+}
+$('settings').onclick=$('configure').onclick=settings
+const icons=[
+ 'M17 10A7 7 0 1 1 3 10a7 7 0 1 1 14 0M15 15l6 6',
+ 'M3 7l9-5 9 5-9 5zM3 7v10l9 5 9-5V7M12 12v10',
+ 'M4 20V11M10 20V6M16 20V9M22 20V3',
+ 'M12 3v18M3 12h18M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0',
+ 'M3 21l2-6L17 3l4 4L9 19zM14 6l4 4M5 15l4 4'
+]
+function team(r){
+  $('team').replaceChildren()
+  $('count').textContent=r?r.steps.length+' / 5 done':'05 roles'
+  Forge.roles.forEach(([name,desc],i)=>{
+    const done=r&&i<r.steps.length,active=r&&r.steps.length===i&&r.status==='running'
+    const row=button('',()=>{selected=i;render();$('results').scrollIntoView({block:'nearest'})},'role'+(done?' ready':'')+(active?' active':'')+(done&&selected===i?' selected':''))
+    const glyph=el('div',null,'glyph'),text=el('div')
+    glyph.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="'+(done?'M4 13l5 5L20 6':icons[i])+'"/></svg>'
+    text.append(el('strong',name),el('small',done?(selected===i?'Viewing output':'View output →'):active?'Running…':desc))
+    row.disabled=!done;row.append(glyph,text);$('team').append(row)
+  })
+}
+function read(){
+  return Forge.validate(Object.fromEntries(['idea','audience','notes','price','cost','fixed'].map(k=>[k,$(k).type==='number'?$(k).valueAsNumber:$(k).value])))
+}
+function edit(b){
+  $('handoff').hidden=true;clearTimeout(poll);current=null;selected=0;form.reset()
+  if(b)for(const k of ['idea','audience','price','fixed','cost','notes'])$(k).value=b[k]|| (b[k]===0?0:'')
+  $('sources').open=!!b?.notes;$('results').hidden=true;$('editor').hidden=false;$('error').hidden=true;team();mode();$('idea').focus()
+}
+$('reset').onclick=()=>edit()
+$('edit').onclick=()=>edit(current.brief)
+$('example').onclick=()=>edit({idea:'Life Pilot helps students finish focused study sessions without getting distracted by their phones.',audience:'JEE and NEET students in India',notes:'',price:149,cost:35,fixed:4000})
+function download(name,text,type){
+  const url=URL.createObjectURL(new Blob([text],{type:type+';charset=utf-8'}))
+  const a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)
+}
+function landing(r){
+  const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+  const [title,desc,invite]=Object.values(r.steps[4]).map(escape)
+  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>body{margin:0;padding:12vh 8vw;font:20px/1.6 system-ui;background:radial-gradient(ellipse at top right,#254360,#071224 60%);color:#fffaf0;min-height:76vh;overflow-wrap:anywhere}main{max-width:900px}small{color:#EDCF93;letter-spacing:3px}h1{font:normal clamp(45px,7vw,100px)/1.02 Georgia;letter-spacing:-.04em}p{max-width:640px;color:#bdd0e9}section{margin-top:48px;border-left:2px solid #EDCF93;padding-left:20px;max-width:600px}</style><main><small>EARLY PILOT</small><h1>'+title+'</h1><p>'+desc+'</p><section>'+invite+'</section></main></html>'
+}
+function render(){
+  const r=current
+  if(!r)return
+  $('editor').hidden=true;$('results').hidden=false
+  const local=r.mode==='Offline'
+  $('status').textContent=({review:'Review the plan',running:'Working…',complete:'Founder report',cancelled:'Cancelled',failed:'Run paused'})[r.status]
+  $('subject').textContent=r.brief.idea+' · '+r.brief.audience
+  const d=$('detail'),a=$('actions')
+  d.replaceChildren();a.replaceChildren()
+  if(r.researchStatus)d.append(el('p',r.researchStatus,'warn'))
+  if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+Forge.roles[r.steps.length]?.[0]+'…':'Preparing research…'))
+  if(r.steps.length){
+    d.append(el('h3',Forge.roles[selected][0]))
+    for(const [k,v] of Object.entries(r.steps[selected]))d.append(el('strong',k),el('p',v))
+  }
+  if(selected===0)for(const x of r.web||[]){
+    const a=el('a','['+x.id+'] '+new URL(x.url).hostname,'source')
+    a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';d.append(a)
+  }
+  if(r.status==='review'){
+    d.append(el('p','Check the four outputs under Agent team. Approve to draft a landing page. Nothing will be published.','warn'))
+    a.append(button('Approve & draft page →',()=>resume('approve'),'primary'))
+  }
+  if(r.status==='running'&&!local&&!r.saving)a.append(button('Cancel run',()=>resume('cancel')))
+  if(r.error)d.append(el('p',r.error,'warn'))
+  if(['cancelled','failed'].includes(r.status)&&r.usage.length<12)a.append(button('Retry this step',()=>resume('retry'),'primary'))
+  if(r.status==='complete')a.append(button('Download landing page',()=>download('pilot-page.html',landing(r),'text/html'),'primary'))
+  if(r.status==='complete'&&!r.app){
+    d.append(el('p','Build a single-user browser tracker with custom fields, three stages, a goal and search. '+(local?'This uses a local template.':'The developer agent chooses the fields and workflow. Extra model usage may apply.'),'warn'))
+    a.append(button(local?'Build template app':'Run developer agent',async()=>{
+      if(local){
+        r.app=Builder.sample(r);r.checks=Builder.qa(r.app,r.id);write();render()
+      }else await resume('build')
+    },'primary'))
+  }
+  if(r.app){
+    d.append(el('p',r.app.name+' · Passed checks — '+r.checks.join(', '),'warn'))
+    a.append(button('Download app HTML',()=>download('index.html',Builder.compile(r.app,r.id),'text/html'),'primary'))
+    a.append(button('Export app spec',()=>download('app.json',JSON.stringify(r.app,null,2),'application/json')))
+  }
+  if(config.lab&&!local&&r.status==='complete'&&!r.code){
+    a.append(button('Generate & test JS feature',async()=>{
+      if(confirm('Use model calls to generate a JS function and tests, then run them in a local Docker container?'))await resume('code')
+    }))
+  }
+  if(r.code){
+    d.append(el('p',r.code.description+' · '+r.code.results.length+' generated tests passed in Docker. Review before integrating.','warn'))
+    a.append(button('Export JS source',()=>download('feature.js.txt',r.code.source,'text/plain')),button('Export test cases',()=>download('cases.json',JSON.stringify(r.code.tests,null,2),'application/json')))
+  }
+  if(r.steps.length)a.append(button('Export report',()=>download('founder-report.txt',Forge.report(r),'text/plain')))
+  if(!local&&r.status==='running')a.append(button('Refresh',()=>loadRun(r.id)))
+  const sum=k=>r.usage.reduce((s,t)=>s+t[k],0)
+  $('usage').textContent=local?'Offline tools · No AI calls'+(transient?' · Session only':''):r.mode+' · '+r.usage.length+' calls'+(r.usage.length&&r.usage.every(x=>x.input!==null)?' · '+(sum('input')+sum('output'))+' tokens':' · Tokens unavailable')+(r.usage.length&&r.usage.every(x=>x.usd!==null)?' · ~$'+sum('usd').toFixed(5):' · Cost unavailable')
+  if(r.usage.some(x=>x.tool))$('usage').textContent+=' · Tools used: '+r.usage.filter(x=>x.tool).map(x=>x.tool.replaceAll('_',' ')).join(', ')
+  if(!local){
+    const history=r.usage.map(x=>(Forge.roles[x.role]?.[0]||'Developer')+' · '+x.provider+' / '+x.model)
+    if(history.length){const log=el('details');log.append(el('summary','Execution log'));history.forEach(row=>log.append(el('p',row)));d.append(log)}
+    if(config.cloud){
+      $('usage').textContent+=' · Cloud '+(r.sync||'pending')
+      if(r.status!=='running'&&r.sync!=='synced')a.append(button('Refresh cloud sync',()=>resume('sync')))
+    }
+  }
+  team(r)
+}
+function show(r){
+  clearTimeout(poll)
+  if(current?.id!==r.id||r.steps.length!==current.steps.length)selected=Math.max(0,r.steps.length-1)
+  current=r;render()
+  if(r.status==='running'&&r.mode!=='Offline')poll=setTimeout(()=>invoke(()=>loadRun(r.id)),800)
+}
+async function loadRun(id){
+  const r=await api('runs/'+id)
+  if(current?.id===id&&current.status==='running')show(r)
+}
+async function localRun(r){
+  r.status='running';r.error=''
+  try{while(r.status==='running')await Forge.advance(r)}catch(e){r.status='failed';r.error=e.message}
+  cache=[r,...cache.filter(x=>x.id!==r.id)].slice(0,30);write();selected=Math.max(0,r.steps.length-1);show(r)
+}
+async function resume(action){
+  const r=current
+  if(r.mode==='Offline')return localRun(r)
+  const updated=await api('runs/'+r.id+'/'+action,'POST')
+  if(current?.id===r.id)show(updated)
+}
+form.onsubmit=e=>{
+  e.preventDefault()
+  invoke(async()=>{
+    const b=read()
+    $('start').disabled=true
+    try{
+      if(useModel)show(await api('runs','POST',{...b,search:$('web').checked}))
+      else await localRun(Forge.create(b))
+      $('results').scrollIntoView({block:'nearest'})
+    }finally{$('start').disabled=false}
+  })
+}
+$('history').onclick=()=>invoke(async()=>{
+  const data=config.token&&(!config.cloud||config.email)?await api('runs'):[]
+  const list=[...cache,...(data.list||data)].sort((a,b)=>b.created-a.created)
+  popup('Run history',el('p',data.warning?'Sync unavailable. Showing cached runs.':list.length?'Recent runs':'Your first completed brief will appear here.'))
+  for(const r of list){
+    const item=el('div',null,'history')
+    const open=button('',()=>{dialog.close();useModel=r.mode!=='Offline';mode();show(r)})
+    const title=el('div',r.brief.idea.slice(0,62))
+    title.append(el('small',new Date(r.created).toLocaleString()+' · '+r.mode+' · '+r.status))
+    open.append(title);item.append(open)
+    if(r.status!=='running')item.append(button('Delete',async()=>{
+      if(!confirm('Permanently delete this saved run?'))return
+      if(r.mode==='Offline'){cache=cache.filter(x=>x.id!==r.id);write()}else await api('runs/'+r.id,'DELETE')
+      item.remove();if(current?.id===r.id)edit()
+    },'link'))
+    $('dialogBody').append(item)
+  }
+})
+// Animated projection of staggered orbital paths. No asset or network requests.
+function orbit(){
+  const canvas=document.querySelector('canvas'),c=canvas.getContext('2d')
+  const still=matchMedia('(prefers-reduced-motion: reduce)')
+  let last=-100,frame=0
+  function draw(t){
+    if(!still.matches)frame=requestAnimationFrame(draw)
+    if(!still.matches&&(document.hidden||scrollY>400||t-last<40))return
+    last=t
+    const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio)
+    if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
+    c.setTransform(d,0,0,d,w*d*.54,h*d*.51);c.clearRect(-w,-h,w*2,h*2)
+    const size=Math.min(w*.32,h*.67),angle=t/7500
+    c.rotate(-.16)
+    for(let j=0;j<44;j++){
+      const a=j/44*Math.PI*2,rx=size*(.84+.17*Math.cos(a+angle)),ry=size*(.26+.10*Math.sin(a*2+angle)),rot=.39*Math.sin(a+angle*.4)
+      c.beginPath();c.ellipse(0,0,rx,ry,rot,0,7);c.strokeStyle=j%4?'#efc9884f':'#b7ccef85';c.lineWidth=.7;c.stroke()
+      if(j%5===0){
+        const q=a*3.81+angle,x=rx*Math.cos(q),y=ry*Math.sin(q)
+        c.beginPath();c.arc(x*Math.cos(rot)-y*Math.sin(rot),x*Math.sin(rot)+y*Math.cos(rot),j%2?2:3,0,7)
+        c.shadowColor='#ffcf7b';c.shadowBlur=10;c.fillStyle='#ffdf9e';c.fill();c.shadowBlur=0
+      }
+    }
+  }
+  function start(){cancelAnimationFrame(frame);draw(0)}
+  still.onchange=start;window.addEventListener('resize',start);start()
+}
+function account(){
+  if(!config.email){
+    const mail=el('input'),password=el('input')
+    mail.type='email';mail.placeholder='Email';mail.autocomplete='email'
+    password.type='password';password.placeholder='Password · 8+ characters';password.autocomplete='current-password'
+    mail.setAttribute('aria-label','Email');password.setAttribute('aria-label','Password')
+    const login=async kind=>{
+      const result=await api('auth/'+kind,'POST',{email:mail.value,password:password.value})
+      password.value=''
+      if(result.confirm)return popup('Check your inbox',el('p','Confirm your email, then return here and sign in.'))
+      // Refresh account state in place so that a brief survives sign-in.
+      connect(await api('config'))
+      dialog.close()
+      if(current)edit(current.brief)
+      $('handoff').hidden=false
+      $('handoff').textContent=config.model?'Signed in. Open Model settings to enable AI.':'Signed in. Offline tools are ready.'
+    }
+    popup('Founder account',el('p','Sign in to run AI agents and sync reports. Offline templates remain available without an account.'),mail,password,button('Sign in',()=>login('login'),'primary'),button('Create account',()=>login('signup'),'outline'))
+    return
+  }
+  const b=config.billing
+  popup('My account',el('p',config.email),el('p',b.used+' of '+b.limit+' daily AI runs used. Resets at midnight UTC.'),el('p','Offline drafts stay in this browser. Model history is stored on the server and synced to Supabase.'))
+  const box=$('dialogBody')
+  if(b.enabled){
+    const change=async action=>{
+      if(action==='cancel'&&!confirm('Cancel the test subscription immediately?'))return
+      config.billing=await api('billing/'+action,'POST')
+      account()
+    }
+    box.append(el('strong','Razorpay · Test mode'),el('p','Plan status — '+b.state+'. A paid test subscription gives 30 AI runs a day for up to 12 billing cycles. Check the amount and interval on the hosted test page.'))
+    if(['none','completed','expired','cancelled'].includes(b.state))box.append(button('Create test checkout',()=>change('subscribe'),'primary'))
+    else{
+      if(b.link){
+        const link=el('a','Open test checkout','source')
+        link.href=b.link;link.target='_blank';link.rel='noopener noreferrer';box.append(link)
+      }
+      if(b.state==='reconcile')box.append(el('p','The checkout result is unknown. Ask the operator to reconcile it in Razorpay.'))
+      else box.append(button('Refresh plan',()=>change('refresh'),'outline'),button('Cancel test subscription',()=>change('cancel'),'link'))
+    }
+  }
+  box.append(button('Sign out',async()=>{await api('auth/logout','POST');location.reload()},'outline'))
+}
+$('account').onclick=()=>invoke(async()=>{config=await api('config');mode();account()})
+function connect(c){
+  config=c
+  if(config.cloud){
+    storage='yuktam-founder-v1-'+(config.profile||'guest')
+    cache=[]
+    try{cache=JSON.parse(localStorage.getItem(storage)||'[]')}catch{transient=true}
+  }
+  mode()
+}
+mode();team();orbit()
+if(location.protocol==='file:'){
+  document.querySelector('.brand').href='#'
+  $('privacy-link').hidden=true
+}else if(document.documentElement.dataset.preview==='offline'){
+  $('privacy').textContent='Private preview · Offline tools. Run the server package for connected AI.'
+}
+else api('config').then(connect).catch(()=>{$('privacy').textContent='Server unavailable. Offline tools only.'})
+
+try{
+  const draft=JSON.parse(sessionStorage.getItem('yk.brief')||'null')
+  if(typeof draft?.idea==='string'){
+    $('idea').value=draft.idea.trim().slice(0,750)
+    $('audience').value=typeof draft.audience==='string'?draft.audience.slice(0,150):''
+    $('handoff').textContent=$('audience').value?'Idea imported. Review the brief before starting.':'Idea imported. Add your first customers below to continue.'
+    $('handoff').hidden=false
+    sessionStorage.removeItem('yk.brief')
+  }
+}catch{}
+</script>
+</body></html>

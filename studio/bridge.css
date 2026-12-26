@@ -1,0 +1,13 @@
+.yk-skip{position:fixed;z-index:2147483647;top:8px;left:8px;padding:14px 20px;border-radius:24px;background:#071224;color:#edcf93;font:600 15px system-ui;transform:translateY(-180%)}
+.yk-skip:focus{transform:none}
+#blueprint .yk-launch{cursor:pointer;display:block;border:0;width:100%;border-radius:32px;background:#0b2039;color:#fffaf0;font:600 16px/1.3 Inter,system-ui;letter-spacing:-.02em;padding:15px 22px;margin:18px 0 6px}
+#blueprint .yk-launch:hover{background:#203e5d}
+html[data-view=detail] .use-concept{margin:30px auto 0 0}
+html[data-view=detail] [hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}}
+:focus-visible{outline:3px solid #cd9949;outline-offset:5px}
+#bp-save:disabled{opacity:.5;cursor:not-allowed}
+html[data-view=detail] #transfer label{display:grid;gap:12px}
+html[data-view=detail] #transfer textarea{font:inherit;resize:vertical;background:transparent;color:inherit;line-height:1.42;padding:14px;border:1px solid #12234259;border-radius:16px}
+html[data-view=detail] #transfer button{cursor:pointer}
+@media(max-width:560px){#blueprint .bp-bottom{flex-wrap:wrap;gap:12px}#blueprint button{min-height:42px}#blueprint .yk-launch{white-space:normal}}

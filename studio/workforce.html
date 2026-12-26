@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>12-role planning · YUKTAM AI</title>
+<link rel="stylesheet" href="/style.css">
+<style>#outputs article{padding:16px 0;border-top:1px solid #29374a}#outputs h3{margin:0 0 8px}#outputs dt{font-weight:700;margin-top:10px}#outputs dd{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}.actions{display:flex;gap:10px;flex-wrap:wrap}.notice{margin-top:16px}.actions button{border:1px solid #d8ad61;border-radius:8px;padding:10px 14px;background:transparent;color:#f4ead8;font:inherit;font-weight:700;cursor:pointer}#start,#approve{background:#dfad54;color:#172131}.actions button:disabled{opacity:.45;cursor:not-allowed}.actions button:focus-visible{outline:2px solid white;outline-offset:2px}</style>
+<script defer src="/studio/workforce-ui.js"></script>
+</head>
+<body>
+<header><nav><a class="brand" href="/">YUKTAM AI</a><div class="space"></div><a href="/founder">Founder workspace</a></nav></header>
+<main>
+<section class="intro"><div class="kicker">Experimental · local only</div><h1>12-role planning workspace</h1><p>Turn a brief into a structured plan. Review the product scope before the remaining roles continue.</p></section>
+<div class="grid">
+<section class="panel"><h2>Your brief</h2><form id="brief-form"><label for="brief">What are you building?</label><textarea id="brief" required maxlength="8000" rows="8" placeholder="Describe the problem, audience and intended outcome"></textarea><div class="actions"><button id="start" type="submit">Start planning</button><button id="cancel" type="button" disabled>Cancel</button></div></form><p class="notice">This sends your brief to configured model providers. Plans are held in server memory and are lost on restart. Starting a new plan replaces the previous one.</p><p>Planning only: no app execution or deployment is performed here.</p></section>
+<section class="panel"><h2>Progress &amp; review</h2><p id="status" role="status" aria-live="polite">Connecting…</p><p id="error" role="alert" hidden></p><div class="actions"><button id="approve" type="button" disabled>Approve scope &amp; continue</button><button id="retry" type="button" disabled>Retry failed role</button></div><div id="outputs"></div></section>
+</div></main></body></html>

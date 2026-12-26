@@ -1,0 +1,15 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const {Readable} = require('node:stream')
+const W = require('./workforce')
+const {makeAdapter} = require('./workforce-model')
+const cfg = {url: 'https://example.test/chat/completions', model: 'fake-model', key: 'fake-key', provider: 'FAKE', timeout: 1000}
+const input = {role: W.roles[0], brief: 'A test idea', dependencies: {}, correction: ''}
+const fields = Object.fromEntries(W.roles[0].fields.map(key => [key, 'test output']))
+const reply = content => ({ok: true, body: Readable.from([Buffer.from(JSON.stringify({choices: [{message: {content}}]}))])})
+test('sends bounded structured request and returns model output', async () => { let sent; const ask = makeAdapter([cfg], {request: async (url, options) => {sent = {url, options}; return reply(JSON.stringify(fields))}}); assert.deepEqual(await ask(input), fields); assert.equal(sent.url, cfg.url); assert.equal(sent.options.redirect, 'error'); assert.ok(sent.options.signal); const body = JSON.parse(sent.options.body); assert.equal(body.model, cfg.model); assert.equal(body.response_format.type, 'json_object'); assert.equal(JSON.parse(body.messages[1].content).brief, input.brief); assert.ok(!sent.options.body.includes(cfg.key)); assert.match(body.messages[0].content, /untrusted data/)})
+test('retries invalid model JSON via workforce validation', async () => { let calls = 0; const systems = []; const ask = makeAdapter([cfg], {request: async (url, options) => {systems.push(JSON.parse(options.body).messages[0].content); calls++; return reply(calls === 1 ? 'not JSON' : JSON.stringify(fields))}}); const run = W.create('A test idea'); await W.advance(run, ask); assert.equal(calls, 2); assert.deepEqual(run.outputs.ceo, fields); assert.match(systems[1], /Return exactly/)})
+test('limits fallback attempts and keeps key out of errors', async () => { let calls = 0; const ask = makeAdapter([cfg, cfg], {maxCalls: 1, request: async () => {calls++; throw Error('network failure')}}); await assert.rejects(ask(input), error => !error.message.includes(cfg.key)); assert.equal(calls, 1)})
+test('rejects oversized response and unknown role', async () => { let calls = 0; const ask = makeAdapter([cfg], {request: async () => {calls++; return {ok: true, body: Readable.from([Buffer.alloc(256001)])}}}); await assert.rejects(ask(input), /too large/); await assert.rejects(ask({...input, role: {id: 'unknown'}}), /Unknown role/); assert.equal(calls, 1)})
+test('aborted signal makes no requests', async () => { const controller = new AbortController(); controller.abort(); let calls = 0; const ask = makeAdapter([cfg], {signal: controller.signal, request: async () => {calls++; return reply('{}')}}); await assert.rejects(ask(input)); assert.equal(calls, 0)})

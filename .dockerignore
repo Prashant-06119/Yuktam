@@ -1,0 +1,8 @@
+*
+!*.js
+!*.html
+!*.css
+!package.json
+!studio/
+!studio/**
+*.test.js

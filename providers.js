@@ -1,0 +1,33 @@
+'use strict'
+const specs=[['GEMINI','https://generativelanguage.googleapis.com/v1beta/openai'],['GROQ','https://api.groq.com/openai/v1'],['NVIDIA','https://integrate.api.nvidia.com/v1'],['OPENROUTER','https://openrouter.ai/api/v1'],['OLLAMA','http://127.0.0.1:11434/v1']]
+function routes(env){return specs.filter(([n])=>env[n+'_MODEL']&&(n==='OLLAMA'||env[n+'_API_KEY'])).map(([n,url])=>({url:url+'/chat/completions',model:env[n+'_MODEL'],key:env[n+'_API_KEY'],provider:n,inRate:rate(env[n+'_INPUT_RATE']),outRate:rate(env[n+'_OUTPUT_RATE']),timeout:90000}))}
+async function fallback(list,call,signal){let last;for(const p of list){if(signal?.aborted)throw Error('Cancelled.');try{return await call(p)}catch(e){last=e;if(signal?.aborted)throw e}}throw last||Error('No model configured.')}
+function rate(x){return x?.trim()&&Number.isFinite(+x)&&+x>=0?+x:null}
+function order(routes,i,env){
+  const role=['RESEARCH','PRODUCT','PRICING','LAUNCH','COPY','DEVELOPER','DEVELOPER'][i]
+  const prefs=(env['ROUTE_'+role]||'').toUpperCase().split(',').map(s=>s.trim())
+  const pos=p=>prefs.includes(p.provider)?prefs.indexOf(p.provider):100
+  return [...routes].sort((a,b)=>pos(a)-pos(b))
+}
+async function research(brief,key,signal){
+  const query=brief.idea.slice(0,240)+' '+brief.audience.slice(0,95)+' competitors alternatives pricing'
+  const response=await fetch('https://api.tavily.com/search',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({query,max_results:4,search_depth:'basic'}),signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])})
+  if(!response.ok)throw Error('Research HTTP '+response.status)
+  const chunks=[];let bytes=0
+if(!response.body)throw Error('Empty research response')
+  for await(const chunk of response.body){
+    bytes+=chunk.byteLength
+    if(bytes>256000)throw Error('Research response too large')
+    chunks.push(chunk)
+  }
+  const data=JSON.parse(Buffer.concat(chunks).toString('utf8')),hits=[]
+  if(!data||!Array.isArray(data.results))throw Error('Invalid research response')
+  for(const x of (data.results||[]).slice(0,4)){
+    if(typeof x.url!=='string'||x.url.length>1500||!URL.canParse(x.url))continue
+    const u=new URL(x.url)
+    if(!['http:','https:'].includes(u.protocol)||u.username||u.password||hits.some(h=>h.url===u.href))continue
+    hits.push({id:'S'+(10001+hits.length),text:[String(x.title||'Source').slice(0,130),u.href,String(x.content||'').slice(0,520)].join(' — ').replace(/\s+/g,' '),url:u.href})
+  }
+  return hits
+}
+module.exports={specs,routes,fallback,research,order}

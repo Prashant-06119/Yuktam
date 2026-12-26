@@ -1,0 +1,299 @@
+'use strict'
+const $=id=>document.getElementById(id)
+const form=document.querySelector('form'),dialog=document.querySelector('dialog')
+let storage='yuktam-founder-v1'
+let config={},useModel=false,current=null,selected=0,poll=null,transient=false,cache=[]
+try{cache=JSON.parse(localStorage.getItem(storage)||'[]')}catch{transient=true}
+function write(){
+  try{localStorage.setItem(storage,JSON.stringify(cache))}catch{transient=true}
+}
+function el(name,text,cls){
+  const e=document.createElement(name);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e
+}
+function button(text,cb,cls){
+  const e=el('button',text,cls);e.type='button';e.onclick=()=>invoke(cb);return e
+}
+async function invoke(cb){
+  $('error').hidden=true
+  try{await cb()}catch(e){dialog.close();$('error').textContent=e.message;$('error').hidden=false;$('error').scrollIntoView({block:'center'})}
+}
+async function api(path,method='GET',body){
+  const r=await fetch('/api/'+path,{method,headers:{'X-Founder':config.token||'','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
+  const json=await r.json()
+  if(r.status===401&&config.email&&!path.startsWith('auth/')){location.reload();throw Error('Session expired. Please sign in again.')}
+  if(!r.ok)throw Error(json.error||'Server request failed.')
+  return json
+}
+function popup(title,...nodes){
+  $('dialogTitle').textContent=title;$('dialogBody').replaceChildren(...nodes);dialog.showModal()
+}
+$('close').onclick=()=>dialog.close()
+function mode(){
+  $('webLabel').hidden=!(useModel&&config.search)
+  $('account').hidden=!config.cloud
+  $('account').textContent=config.email?'My account':'Sign in'
+  $('mode').textContent=useModel?'Model enabled':'Offline tools'
+  $('start').firstChild.textContent=useModel?'Run with model ':'Run workflow '
+  $('privacy').textContent=useModel?'Sends your brief and matching excerpts to '+config.provider+'. Usage fees may apply.':transient?'Session only. Export your report before leaving.':'Runs on this device. No API key or web search.'
+  $('about').textContent=useModel?'Each role calls '+config.model+' on '+config.provider+'. You review the plan before the last call.':'Offline mode uses keyword matching, calculations and templates. Connect a model for AI-generated analysis.'
+}
+function settings(){
+  popup('Execution mode',el('strong','Offline tools'),el('p','Deterministic planning tools. The last 30 runs stay in this browser when local storage is available. No language model is used.'),
+    button('Use offline tools',()=>{useModel=false;mode();dialog.close();if(current)edit(current.brief)},'outline'),
+    el('p',config.model?'Model available — '+config.model+' at '+config.provider+'. Matched notes, your idea, assumptions and earlier outputs are shared with that provider. Up to 12 calls per run, including fallback and the optional developer. Model runs are saved on the server and synced to Supabase in account mode. Tavily search is opt-in.':'Set a provider key and matching model ID in .env and run npm start. Open /founder through the server. Standalone HTML supports offline tools only.'))
+  if(config.cloud&&!config.email)$('dialogBody').append(button('Sign in',account,'primary'))
+  else if(config.model)$('dialogBody').append(button('Enable model calls',()=>{useModel=true;mode();dialog.close();if(current)edit(current.brief)},'primary'))
+}
+$('settings').onclick=$('configure').onclick=settings
+const icons=[
+ 'M17 10A7 7 0 1 1 3 10a7 7 0 1 1 14 0M15 15l6 6',
+ 'M3 7l9-5 9 5-9 5zM3 7v10l9 5 9-5V7M12 12v10',
+ 'M4 20V11M10 20V6M16 20V9M22 20V3',
+ 'M12 3v18M3 12h18M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0',
+ 'M3 21l2-6L17 3l4 4L9 19zM14 6l4 4M5 15l4 4'
+]
+function team(r){
+  $('team').replaceChildren()
+  $('count').textContent=r?r.steps.length+' / 5 done':'05 roles'
+  Forge.roles.forEach(([name,desc],i)=>{
+    const done=r&&i<r.steps.length,active=r&&r.steps.length===i&&r.status==='running'
+    const row=button('',()=>{selected=i;render();$('results').scrollIntoView({block:'nearest'})},'role'+(done?' ready':'')+(active?' active':'')+(done&&selected===i?' selected':''))
+    const glyph=el('div',null,'glyph'),text=el('div')
+    glyph.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="'+(done?'M4 13l5 5L20 6':icons[i])+'"/></svg>'
+    text.append(el('strong',name),el('small',done?(selected===i?'Viewing output':'View output →'):active?'Running…':desc))
+    row.disabled=!done;row.append(glyph,text);$('team').append(row)
+  })
+}
+function read(){
+  return Forge.validate(Object.fromEntries(['idea','audience','notes','price','cost','fixed'].map(k=>[k,$(k).type==='number'?$(k).valueAsNumber:$(k).value])))
+}
+function edit(b){
+  $('handoff').hidden=true;clearTimeout(poll);current=null;selected=0;form.reset()
+  if(b)for(const k of ['idea','audience','price','fixed','cost','notes'])$(k).value=b[k]|| (b[k]===0?0:'')
+  $('sources').open=!!b?.notes;$('results').hidden=true;$('editor').hidden=false;$('error').hidden=true;team();mode();$('idea').focus()
+}
+$('reset').onclick=()=>edit()
+$('edit').onclick=()=>edit(current.brief)
+$('example').onclick=()=>edit({idea:'Life Pilot helps students finish focused study sessions without getting distracted by their phones.',audience:'JEE and NEET students in India',notes:'',price:149,cost:35,fixed:4000})
+function download(name,text,type){
+  const url=URL.createObjectURL(new Blob([text],{type:type+';charset=utf-8'}))
+  const a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)
+}
+function landing(r){
+  const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+  const [title,desc,invite]=Object.values(r.steps[4]).map(escape)
+  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>body{margin:0;padding:12vh 8vw;font:20px/1.6 system-ui;background:radial-gradient(ellipse at top right,#254360,#071224 60%);color:#fffaf0;min-height:76vh;overflow-wrap:anywhere}main{max-width:900px}small{color:#EDCF93;letter-spacing:3px}h1{font:normal clamp(45px,7vw,100px)/1.02 Georgia;letter-spacing:-.04em}p{max-width:640px;color:#bdd0e9}section{margin-top:48px;border-left:2px solid #EDCF93;padding-left:20px;max-width:600px}</style><main><small>EARLY PILOT</small><h1>'+title+'</h1><p>'+desc+'</p><section>'+invite+'</section></main></html>'
+}
+function render(){
+  const r=current
+  if(!r)return
+  $('editor').hidden=true;$('results').hidden=false
+  const local=r.mode==='Offline'
+  $('status').textContent=({review:'Review the plan',running:'Working…',complete:'Founder report',cancelled:'Cancelled',failed:'Run paused'})[r.status]
+  $('subject').textContent=r.brief.idea+' · '+r.brief.audience
+  const d=$('detail'),a=$('actions')
+  d.replaceChildren();a.replaceChildren()
+  if(r.researchStatus)d.append(el('p',r.researchStatus,'warn'))
+  if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+Forge.roles[r.steps.length]?.[0]+'…':'Preparing research…'))
+  if(r.steps.length){
+    d.append(el('h3',Forge.roles[selected][0]))
+    for(const [k,v] of Object.entries(r.steps[selected]))d.append(el('strong',k),el('p',v))
+  }
+  if(selected===0)for(const x of r.web||[]){
+    const a=el('a','['+x.id+'] '+new URL(x.url).hostname,'source')
+    a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';d.append(a)
+  }
+  if(r.status==='review'){
+    d.append(el('p','Check the four outputs under Agent team. Approve to draft a landing page. Nothing will be published.','warn'))
+    a.append(button('Approve & draft page →',()=>resume('approve'),'primary'))
+  }
+  if(r.status==='running'&&!local&&!r.saving)a.append(button('Cancel run',()=>resume('cancel')))
+  if(r.error)d.append(el('p',r.error,'warn'))
+  if(['cancelled','failed'].includes(r.status)&&r.usage.length<12)a.append(button('Retry this step',()=>resume('retry'),'primary'))
+  if(r.status==='complete')a.append(button('Download landing page',()=>download('pilot-page.html',landing(r),'text/html'),'primary'))
+  if(r.status==='complete'&&!r.app){
+    d.append(el('p','Build a single-user browser tracker with custom fields, three stages, a goal and search. '+(local?'This uses a local template.':'The developer agent chooses the fields and workflow. Extra model usage may apply.'),'warn'))
+    a.append(button(local?'Build template app':'Run developer agent',async()=>{
+      if(local){
+        r.app=Builder.sample(r);r.checks=Builder.qa(r.app,r.id);write();render()
+      }else await resume('build')
+    },'primary'))
+  }
+  if(r.app){
+    d.append(el('p',r.app.name+' · Passed checks — '+r.checks.join(', '),'warn'))
+    a.append(button('Download app HTML',()=>download('index.html',Builder.compile(r.app,r.id),'text/html'),'primary'))
+    a.append(button('Export app spec',()=>download('app.json',JSON.stringify(r.app,null,2),'application/json')))
+  }
+  if(config.lab&&!local&&r.status==='complete'&&!r.code){
+    a.append(button('Generate & test JS feature',async()=>{
+      if(confirm('Use model calls to generate a JS function and tests, then run them in a local Docker container?'))await resume('code')
+    }))
+  }
+  if(r.code){
+    d.append(el('p',r.code.description+' · '+r.code.results.length+' generated tests passed in Docker. Review before integrating.','warn'))
+    a.append(button('Export JS source',()=>download('feature.js.txt',r.code.source,'text/plain')),button('Export test cases',()=>download('cases.json',JSON.stringify(r.code.tests,null,2),'application/json')))
+  }
+  if(r.steps.length)a.append(button('Export report',()=>download('founder-report.txt',Forge.report(r),'text/plain')))
+  if(!local&&r.status==='running')a.append(button('Refresh',()=>loadRun(r.id)))
+  const sum=k=>r.usage.reduce((s,t)=>s+t[k],0)
+  $('usage').textContent=local?'Offline tools · No AI calls'+(transient?' · Session only':''):r.mode+' · '+r.usage.length+' calls'+(r.usage.length&&r.usage.every(x=>x.input!==null)?' · '+(sum('input')+sum('output'))+' tokens':' · Tokens unavailable')+(r.usage.length&&r.usage.every(x=>x.usd!==null)?' · ~$'+sum('usd').toFixed(5):' · Cost unavailable')
+  if(r.usage.some(x=>x.tool))$('usage').textContent+=' · Tools used: '+r.usage.filter(x=>x.tool).map(x=>x.tool.replaceAll('_',' ')).join(', ')
+  if(!local){
+    const history=r.usage.map(x=>(Forge.roles[x.role]?.[0]||'Developer')+' · '+x.provider+' / '+x.model+(Number.isInteger(x.httpStatus)?' · HTTP '+x.httpStatus:''))
+    if(history.length){const log=el('details');log.append(el('summary','Execution log'));history.forEach(row=>log.append(el('p',row)));d.append(log)}
+    if(config.cloud){
+      $('usage').textContent+=' · Cloud '+(r.sync||'pending')
+      if(r.status!=='running'&&r.sync!=='synced')a.append(button('Refresh cloud sync',()=>resume('sync')))
+    }
+  }
+  team(r)
+}
+function show(r){
+  clearTimeout(poll)
+  if(current?.id!==r.id||r.steps.length!==current.steps.length)selected=Math.max(0,r.steps.length-1)
+  current=r;render()
+  if(r.status==='running'&&r.mode!=='Offline')poll=setTimeout(()=>invoke(()=>loadRun(r.id)),800)
+}
+async function loadRun(id){
+  const r=await api('runs/'+id)
+  if(current?.id===id&&current.status==='running')show(r)
+}
+async function localRun(r){
+  r.status='running';r.error=''
+  try{while(r.status==='running')await Forge.advance(r)}catch(e){r.status='failed';r.error=e.message}
+  cache=[r,...cache.filter(x=>x.id!==r.id)].slice(0,30);write();selected=Math.max(0,r.steps.length-1);show(r)
+}
+async function resume(action){
+  const r=current
+  if(r.mode==='Offline')return localRun(r)
+  const updated=await api('runs/'+r.id+'/'+action,'POST')
+  if(current?.id===r.id)show(updated)
+}
+form.onsubmit=e=>{
+  e.preventDefault()
+  invoke(async()=>{
+    const b=read()
+    $('start').disabled=true
+    try{
+      if(useModel)show(await api('runs','POST',{...b,search:$('web').checked}))
+      else await localRun(Forge.create(b))
+      $('results').scrollIntoView({block:'nearest'})
+    }finally{$('start').disabled=false}
+  })
+}
+$('history').onclick=()=>invoke(async()=>{
+  const data=config.token&&(!config.cloud||config.email)?await api('runs'):[]
+  const list=[...cache,...(data.list||data)].sort((a,b)=>b.created-a.created)
+  popup('Run history',el('p',data.warning?'Sync unavailable. Showing cached runs.':list.length?'Recent runs':'Your first completed brief will appear here.'))
+  for(const r of list){
+    const item=el('div',null,'history')
+    const open=button('',()=>{dialog.close();useModel=r.mode!=='Offline';mode();show(r)})
+    const title=el('div',r.brief.idea.slice(0,62))
+    title.append(el('small',new Date(r.created).toLocaleString()+' · '+r.mode+' · '+r.status))
+    open.append(title);item.append(open)
+    if(r.status!=='running')item.append(button('Delete',async()=>{
+      if(!confirm('Permanently delete this saved run?'))return
+      if(r.mode==='Offline'){cache=cache.filter(x=>x.id!==r.id);write()}else await api('runs/'+r.id,'DELETE')
+      item.remove();if(current?.id===r.id)edit()
+    },'link'))
+    $('dialogBody').append(item)
+  }
+})
+// Animated projection of staggered orbital paths. No asset or network requests.
+function orbit(){
+  const canvas=document.querySelector('canvas'),c=canvas.getContext('2d')
+  const still=matchMedia('(prefers-reduced-motion: reduce)')
+  let last=-100,frame=0
+  function draw(t){
+    if(!still.matches)frame=requestAnimationFrame(draw)
+    if(!still.matches&&(document.hidden||scrollY>400||t-last<40))return
+    last=t
+    const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio)
+    if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
+    c.setTransform(d,0,0,d,w*d*.54,h*d*.51);c.clearRect(-w,-h,w*2,h*2)
+    const size=Math.min(w*.32,h*.67),angle=t/7500
+    c.rotate(-.16)
+    for(let j=0;j<44;j++){
+      const a=j/44*Math.PI*2,rx=size*(.84+.17*Math.cos(a+angle)),ry=size*(.26+.10*Math.sin(a*2+angle)),rot=.39*Math.sin(a+angle*.4)
+      c.beginPath();c.ellipse(0,0,rx,ry,rot,0,7);c.strokeStyle=j%4?'#efc9884f':'#b7ccef85';c.lineWidth=.7;c.stroke()
+      if(j%5===0){
+        const q=a*3.81+angle,x=rx*Math.cos(q),y=ry*Math.sin(q)
+        c.beginPath();c.arc(x*Math.cos(rot)-y*Math.sin(rot),x*Math.sin(rot)+y*Math.cos(rot),j%2?2:3,0,7)
+        c.shadowColor='#ffcf7b';c.shadowBlur=10;c.fillStyle='#ffdf9e';c.fill();c.shadowBlur=0
+      }
+    }
+  }
+  function start(){cancelAnimationFrame(frame);draw(0)}
+  still.onchange=start;window.addEventListener('resize',start);start()
+}
+function account(){
+  if(!config.email){
+    const mail=el('input'),password=el('input')
+    mail.type='email';mail.placeholder='Email';mail.autocomplete='email'
+    password.type='password';password.placeholder='Password · 8+ characters';password.autocomplete='current-password'
+    mail.setAttribute('aria-label','Email');password.setAttribute('aria-label','Password')
+    const login=async kind=>{
+      const result=await api('auth/'+kind,'POST',{email:mail.value,password:password.value})
+      password.value=''
+      if(result.confirm)return popup('Check your inbox',el('p','Confirm your email, then return here and sign in.'))
+      // Refresh account state in place so that a brief survives sign-in.
+      connect(await api('config'))
+      dialog.close()
+      if(current)edit(current.brief)
+      $('handoff').hidden=false
+      $('handoff').textContent=config.model?'Signed in. Open Model settings to enable AI.':'Signed in. Offline tools are ready.'
+    }
+    popup('Founder account',el('p','Sign in to run AI agents and sync reports. Offline templates remain available without an account.'),mail,password,button('Sign in',()=>login('login'),'primary'),button('Create account',()=>login('signup'),'outline'))
+    return
+  }
+  const b=config.billing
+  popup('My account',el('p',config.email),el('p',b.used+' of '+b.limit+' daily AI runs used. Resets at midnight UTC.'),el('p','Offline drafts stay in this browser. Model history is stored on the server and synced to Supabase.'))
+  const box=$('dialogBody')
+  if(b.enabled){
+    const change=async action=>{
+      if(action==='cancel'&&!confirm('Cancel the test subscription immediately?'))return
+      config.billing=await api('billing/'+action,'POST')
+      account()
+    }
+    box.append(el('strong','Razorpay · Test mode'),el('p','Plan status — '+b.state+'. A paid test subscription gives 30 AI runs a day for up to 12 billing cycles. Check the amount and interval on the hosted test page.'))
+    if(['none','completed','expired','cancelled'].includes(b.state))box.append(button('Create test checkout',()=>change('subscribe'),'primary'))
+    else{
+      if(b.link){
+        const link=el('a','Open test checkout','source')
+        link.href=b.link;link.target='_blank';link.rel='noopener noreferrer';box.append(link)
+      }
+      if(b.state==='reconcile')box.append(el('p','The checkout result is unknown. Ask the operator to reconcile it in Razorpay.'))
+      else box.append(button('Refresh plan',()=>change('refresh'),'outline'),button('Cancel test subscription',()=>change('cancel'),'link'))
+    }
+  }
+  box.append(button('Sign out',async()=>{await api('auth/logout','POST');location.reload()},'outline'))
+}
+$('account').onclick=()=>invoke(async()=>{config=await api('config');mode();account()})
+function connect(c){
+  config=c
+  if(config.cloud){
+    storage='yuktam-founder-v1-'+(config.profile||'guest')
+    cache=[]
+    try{cache=JSON.parse(localStorage.getItem(storage)||'[]')}catch{transient=true}
+  }
+  mode()
+}
+mode();team();orbit()
+if(location.protocol==='file:'){
+  document.querySelector('.brand').href='#'
+  $('privacy-link').hidden=true
+}else if(document.documentElement.dataset.preview==='offline'){
+  $('privacy').textContent='Private preview · Offline tools. Run the server package for connected AI.'
+}
+else api('config').then(connect).catch(()=>{$('privacy').textContent='Server unavailable. Offline tools only.'})
+
+try{
+  const draft=JSON.parse(sessionStorage.getItem('yk.brief')||'null')
+  if(typeof draft?.idea==='string'){
+    $('idea').value=draft.idea.trim().slice(0,750)
+    $('audience').value=typeof draft.audience==='string'?draft.audience.slice(0,150):''
+    $('handoff').textContent=$('audience').value?'Idea imported. Review the brief before starting.':'Idea imported. Add your first customers below to continue.'
+    $('handoff').hidden=false
+    sessionStorage.removeItem('yk.brief')
+  }
+}catch{}

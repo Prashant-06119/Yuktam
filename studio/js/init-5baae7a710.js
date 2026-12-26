@@ -1,0 +1,1 @@
+try{if(localStorage.getItem("canvas-camera")==="off")document.documentElement.setAttribute("data-camera-off","")}catch(e){}
