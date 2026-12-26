@@ -5,7 +5,15 @@ function fail(message,status=400){throw Object.assign(Error(message),{publicMess
 async function request(url,method,headers,data){
   const response=await fetch(url,{method,headers:{...headers,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,redirect:'error',signal:AbortSignal.timeout(12000)})
   if(!response.ok)throw Object.assign(Error('External service request failed'),{status:response.status})
-  return response.status===204?{}:JSON.parse((await response.text())||'{}')
+  if(response.status===204)return {}
+  let size=0
+  const chunks=[]
+  for await(const chunk of response.body||[]){
+    size+=chunk.length
+    if(size>16000000)throw Error('Cloud response too large')
+    chunks.push(chunk)
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}')
 }
 function supabase(env){
   const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:pub,SUPABASE_SECRET_KEY:secret}=env
@@ -61,17 +69,32 @@ function supabase(env){
 function billing(env,db,auth){
   const {RAZORPAY_KEY_ID:key,RAZORPAY_KEY_SECRET:secret,RAZORPAY_WEBHOOK_SECRET:wh,RAZORPAY_PLAN_ID:plan}=env
   const enabled=!!(key||secret||wh||plan)
-  if(enabled&&(!auth||!key?.startsWith('rzp_test_')||!secret||!wh||!/^plan_[a-zA-Z0-9]+$/.test(plan)))throw Error('Billing requires Supabase, a test key pair, a test plan and webhook secret. Live keys disabled.')
+  const live=env.BILLING_MODE==='live'
+  const price=Number(env.MONTHLY_PRICE_PAISE)
+  if(live&&(!enabled||env.NODE_ENV!=='production'||!env.PUBLIC_ORIGIN||env.ENABLE_LIVE_BILLING!=='yes'||!Number.isSafeInteger(price)||price<100||!/^https:\/\/[^\s]+$/.test(env.BILLING_TERMS_URL||'')))throw Error('Live billing requires separate production settings, explicit activation, monthly price and terms.')
+  if(enabled&&(!auth||!key?.startsWith(live?'rzp_live_':'rzp_test_')||!secret||!wh||!/^plan_[a-zA-Z0-9]+$/.test(plan)))throw Error('Billing requires Supabase, matching key pair, plan and webhook secret.')
+  const headers={Authorization:'Basic '+Buffer.from(key+':'+secret).toString('base64')}
+  async function checkPlan(){
+    const data=await request('https://api.razorpay.com/v1/plans/'+plan,'GET',headers)
+    if(data.id!==plan||data.period!=='monthly'||data.interval!==1||data.item?.currency!=='INR'||data.item?.amount!==price)fail('Billing configuration mismatch. Checkout is unavailable.',503)
+  }
   db.exec('CREATE TABLE IF NOT EXISTS plans(owner TEXT PRIMARY KEY, sub TEXT UNIQUE, state TEXT, until_ts INTEGER, link TEXT);CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY);CREATE TABLE IF NOT EXISTS credits(owner TEXT,day TEXT,used INTEGER,PRIMARY KEY(owner,day))')
+  db.exec('CREATE TABLE IF NOT EXISTS billing_mode(mode TEXT PRIMARY KEY)')
+  if(enabled){
+    const saved=db.prepare('SELECT mode FROM billing_mode').get()?.mode
+    const kind=live?'live':'test'
+    if(saved&&saved!==kind||!saved&&live&&db.prepare('SELECT owner FROM plans LIMIT 1').get())throw Error('Use separate databases for live and test billing.')
+    db.prepare('INSERT OR IGNORE INTO billing_mode VALUES(?)').run(kind)
+  }
   const get=owner=>db.prepare('SELECT * FROM plans WHERE owner=?').get(owner)
   const pay=(path,body)=>request('https://api.razorpay.com/v1/subscriptions'+path,body?'POST':'GET',{Authorization:'Basic '+Buffer.from(key+':'+secret).toString('base64')},body)
   const day=()=>new Date().toISOString().slice(0,10)
   function account(owner){
     const p=get(owner)
-    const paid=p?.state==='active'&&p.until_ts>Date.now()/1000
+    const paid=enabled&&p?.state==='active'&&p.until_ts>Date.now()/1000
     const limit=owner==='local'?null:(paid?30:3)
     const used=db.prepare('SELECT used FROM credits WHERE owner=? AND day=?').get(owner,day())?.used||0
-    return {enabled,limit,used,paid:!!paid,state:p?.state||'none',link:p?.state==='created'?p.link:null}
+    return {enabled,live,price:live?price:null,terms:live?env.BILLING_TERMS_URL:null,limit,used,paid:!!paid,state:p?.state||'none',link:enabled&&p?.state==='created'?p.link:null}
   }
   function reserve(owner){
     if(owner==='local')return
@@ -92,15 +115,17 @@ function billing(env,db,auth){
     try{
       const p=get(owner)
       if(action==='subscribe'&&(!p||['expired','cancelled','completed'].includes(p.state))){
+        if(live)await checkPlan()
         // Reserve before POST so a lost response never silently creates a duplicate.
         db.prepare("INSERT OR REPLACE INTO plans VALUES(?,NULL,'reconcile',0,NULL)").run(owner)
         const sub=await pay('',{plan_id:plan,total_count:12,quantity:1,customer_notify:0,notes:{yuktam_owner:owner}})
         store(owner,sub)
       }else if(p?.sub){
+        if(action==='cancel'&&!['created','authenticated','active','pending','halted','paused'].includes(p.state))fail('Subscription is no longer cancellable.')
         const sub=await pay('/'+p.sub+(action==='cancel'?'/cancel':''),action==='cancel'?{cancel_at_cycle_end:0}:undefined)
         if(sub.id!==p.sub)fail('Unexpected subscription.',502)
         store(owner,sub)
-      }else fail('Check the test dashboard before retrying a subscription.',409)
+      }else fail('Contact support to reconcile the previous checkout before retrying.',409)
       return account(owner)
     }finally{locks.delete(owner)}
   }
@@ -117,6 +142,6 @@ function billing(env,db,auth){
     db.prepare('INSERT OR IGNORE INTO events VALUES(?)').run(id)
     return {ok:true}
   }
-  return {account,reserve,change,webhook}
+  return {account,reserve,change,webhook,price:live?price:null}
 }
 module.exports={supabase,billing,fail,safeId}

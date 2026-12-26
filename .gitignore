@@ -8,3 +8,8 @@ __pycache__/
 *.sqlite3
 *.db
 *.log
+*.sqlite*
+*.db*
+*.pem
+*.key
+backups/

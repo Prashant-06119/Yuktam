@@ -131,7 +131,7 @@ const Forge = (() => {
   function report(r){
     return ['YUKTAM • Founder report',new Date(r.created).toISOString(),r.mode+' / '+r.status,r.brief.idea,'Audience — '+r.brief.audience,
       (r.researchStatus||'No live web search.')+' Proposed pilot only. No outreach or sales. Costs are assumptions. Check claims before sharing.',
-      r.app?'Prototype — '+r.app.name+' · '+r.checks.join(', '):'',...r.steps.map((step,i)=>[roles[i][0].toUpperCase(),...Object.entries(step).map(([k,v])=>k+'\n'+v)].join('\n\n'))].join('\n\n')
+      r.app?'Prototype — '+r.app.name+' · '+r.checks.join(', '):'',...(r.plan?r.sources||[]:[]).map(s=>'['+s.id+'] '+s.text),...r.steps.map((step,i)=>[(r.labels?.[i]||roles[i][0]).toUpperCase(),...Object.entries(step).map(([k,v])=>k+'\n'+v)].join('\n\n'))].join('\n\n')
   }
   return {tool,roles,fields,create,advance,report,check,money,evidence,validate}
 })()

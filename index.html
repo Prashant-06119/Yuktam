@@ -8,16 +8,16 @@
 <body>
 <header><nav><a class="brand" href="/" aria-label="YUKTAM home"><svg width="32" height="34" viewBox="0 0 34 36" fill="none" stroke="currentColor" stroke-width="3.8"><path d="M2 4L14 19V33M32 4L20 19V33M10 3L17 12L24 3"/></svg>YUKTAM</a><span class="division">Founder</span>
 <div class="space"></div><button class="outline" id="account" hidden>Sign in</button><button class="mode" id="settings"><i></i><span id="mode">Offline tools</span></button>
-<button id="history" class="outline"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2"/></svg>History</button></nav></header>
+<button id="history" class="outline"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2"/></svg>Projects</button></nav></header>
 <main>
 <section class="intro"><canvas aria-hidden="true"></canvas><div class="kicker"><b></b> Founder workspace</div>
-<h1>Start with <em>an idea.</em></h1>
-<p>Turn a rough idea into a product brief, a pilot plan and a working tracker prototype.</p></section>
+<h1>Build your <em>first pilot.</em></h1>
+<p>Plan a product, review the scope and export your first working tracker.</p></section>
 <div id="error" role="alert" hidden></div>
 <div class="grid">
 <section class="panel" id="editor">
-<div class="row"><h2>Founder brief</h2><button class="link" id="example">↗ &nbsp; Try Life Pilot</button></div>
-<div id="handoff" role="status" hidden></div><form autocomplete="off">
+<div class="row"><h2>Project brief</h2><button class="link" id="example">Try an example ↗</button></div>
+<div id="handoff" role="status" hidden></div><div id="paths" role="group" aria-label="Planning workflow"><button id="fast" aria-pressed="true">Quick plan <span>5 roles</span></button><button id="full" aria-pressed="false">AI workforce <span>12 roles</span></button></div><form autocomplete="off">
 <label for="idea">What do you want to build?</label>
 <textarea id="idea" required minlength="10" maxlength="750" placeholder="Describe the problem and how you want to solve it…" rows="3"></textarea>
 <label for="audience">Who is it for?</label>
@@ -35,13 +35,13 @@
 <label hidden id="webLabel"><input id="web" type="checkbox"> Search with Tavily using the idea and audience</label><button id="start" class="primary" type="submit">Run workflow <span>→</span></button>
 <p class="caption" id="privacy"></p><p class="caption">Check model output and sources before sharing. <a href="/privacy" id="privacy-link">Data use</a></p>
 </form></section>
-<section id="results" class="panel" hidden><div class="row"><h2 id="status"></h2><button id="edit" class="link">Edit brief</button></div>
+<section id="results" class="panel" hidden><div class="row"><h2 aria-live="polite" id="status"></h2><button id="edit" class="link">Edit brief</button></div>
 <p id="subject"></p><div id="detail"></div><div id="actions"></div><p class="caption" id="usage"></p></section>
-<aside class="panel"><div class="row"><h2>Agent team</h2><span id="count">05 roles</span></div><div id="team"></div>
+<aside class="panel"><div class="row"><h2>Agent team</h2><span id="count">05 roles</span></div><progress id="meter" aria-label="Workflow progress" max="5" value="0" hidden></progress><div id="team"></div>
 <section id="engine"><strong>How it runs</strong><p id="about"></p><button id="configure" class="link">Model settings ↗</button></section></aside>
 </div>
 <footer>YUKTAM AI <span>Many Minds. One Mission.</span><button id="reset" class="link">+ New brief</button></footer>
 </main>
 <dialog><div class="row"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close">×</button></div><section id="dialogBody"></section></dialog>
-<script src="/engine.js"></script><script src="/builder.js"></script><script src="/ui.js"></script>
+<script src="/engine.js"></script><script src="/builder.js"></script><script src="/starter.js"></script><script src="/ui.js"></script>
 </body></html>

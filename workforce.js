@@ -1,5 +1,5 @@
 'use strict'
-// Experimental workforce core; not yet connected to the Founder UI or live worker.
+// Role graph shared by the persistent planner and validation tests.
 const roles = [
     { id: 'ceo', name: 'AI CEO and Orchestrator', depends: [], fields: ['Objective', 'Plan', 'Risks'], instruction: 'Define the goal, sequence and key uncertainties. Do not claim work was executed.' },
     { id: 'market', name: 'Market Research', depends: ['ceo'], fields: ['Audience', 'Evidence', 'Gaps'], instruction: 'Identify the target audience and distinguish evidence from assumptions.' },

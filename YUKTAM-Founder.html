@@ -61,21 +61,43 @@ dialog{width:min(480px,94%);color:inherit;max-height:85vh}dialog::backdrop{backg
 #privacy-link{color:var(--gold)}
 button.primary,#actions .primary{border-radius:28px;background:linear-gradient(125deg,#f9e6bb,#e5bb74 70%,#f6d59d)}
 @media(max-width:400px){.role{gap:10px}.brand{font-size:13px}.role strong{font-size:15px}.panel{padding:16px}.row{flex-wrap:wrap}}
-.history{display:flex;align-items:center;gap:12px}.history>button:first-child{flex:1 1 auto;min-width:0}.history>button:nth-child(2){flex:0 0 auto;white-space:nowrap;overflow-wrap:normal}</style>
+.history{display:flex;align-items:center;gap:12px}.history>button:first-child{flex:1 1 auto;min-width:0}.history>button:nth-child(2){flex:0 0 auto;white-space:nowrap;overflow-wrap:normal}@font-face{font-family:Inter;src:url(/media/362b168da82d69.woff2);font-display:swap}
+@font-face{font-family:Inter;src:url(/media/236c9fe41df720.woff2);font-weight:500 900;font-display:swap}
+body{font-family:Inter,system-ui,sans-serif;background:radial-gradient(ellipse at 70% 15%,#11203a,transparent 46%),#060c17;min-height:100vh}
+.panel,dialog{background:linear-gradient(145deg,#101e32,#0c1729);box-shadow:0 26px 60px #0002}
+#paths{margin:22px 0 6px;padding:5px;display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:14px;background:#060e1e;border:1px solid #283951}
+#paths button{font-weight:500;padding:12px 8px;font-size:14px;border-radius:10px;color:#b7c4d9;border:1px solid transparent}
+#paths span{font-size:11px;padding:3px 6px;background:#ffffff0e;border-radius:5px}
+#paths [aria-pressed=true]{color:#ffe2ae;border-color:#c7a36b59;background:linear-gradient(120deg,#302a24,#282625)}
+#meter{height:5px;width:100%;accent-color:var(--gold);margin-top:15px;display:block}
+#team.large{max-height:530px;overflow-y:auto;scrollbar-color:#52627b transparent}
+.large .role{padding:10px 4px}
+.large .role .glyph{height:36px;width:36px;border-radius:11px}
+.large .role svg{width:19px}
+.large .role .glyph+div strong{font-size:15px}
+.large .role[disabled]{opacity:.87}
+.role.ready:hover,.role.selected{background:#142944}
+#detail p{font-size:16px;line-height:1.6}
+#detail summary{color:var(--gold)}
+#dialogBody button{min-height:36px}
+button:disabled{opacity:.8}
+#start:disabled{opacity:.55}
+@media(max-width:560px){#paths button{font-size:13px;gap:3px;flex-direction:column}#team.large{max-height:none}nav button{min-height:35px}.role strong{font-size:15px}.caption{font-size:13px}}
+</style>
 </head>
 <body>
 <header><nav><a class="brand" href="/" aria-label="YUKTAM home"><svg width="32" height="34" viewBox="0 0 34 36" fill="none" stroke="currentColor" stroke-width="3.8"><path d="M2 4L14 19V33M32 4L20 19V33M10 3L17 12L24 3"/></svg>YUKTAM</a><span class="division">Founder</span>
 <div class="space"></div><button class="outline" id="account" hidden>Sign in</button><button class="mode" id="settings"><i></i><span id="mode">Offline tools</span></button>
-<button id="history" class="outline"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2"/></svg>History</button></nav></header>
+<button id="history" class="outline"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2"/></svg>Projects</button></nav></header>
 <main>
 <section class="intro"><canvas aria-hidden="true"></canvas><div class="kicker"><b></b> Founder workspace</div>
-<h1>Start with <em>an idea.</em></h1>
-<p>Turn a rough idea into a product brief, a pilot plan and a working tracker prototype.</p></section>
+<h1>Build your <em>first pilot.</em></h1>
+<p>Plan a product, review the scope and export your first working tracker.</p></section>
 <div id="error" role="alert" hidden></div>
 <div class="grid">
 <section class="panel" id="editor">
-<div class="row"><h2>Founder brief</h2><button class="link" id="example">↗ &nbsp; Try Life Pilot</button></div>
-<div id="handoff" role="status" hidden></div><form autocomplete="off">
+<div class="row"><h2>Project brief</h2><button class="link" id="example">Try an example ↗</button></div>
+<div id="handoff" role="status" hidden></div><div id="paths" role="group" aria-label="Planning workflow"><button id="fast" aria-pressed="true">Quick plan <span>5 roles</span></button><button id="full" aria-pressed="false">AI workforce <span>12 roles</span></button></div><form autocomplete="off">
 <label for="idea">What do you want to build?</label>
 <textarea id="idea" required minlength="10" maxlength="750" placeholder="Describe the problem and how you want to solve it…" rows="3"></textarea>
 <label for="audience">Who is it for?</label>
@@ -93,9 +115,9 @@ button.primary,#actions .primary{border-radius:28px;background:linear-gradient(1
 <label hidden id="webLabel"><input id="web" type="checkbox"> Search with Tavily using the idea and audience</label><button id="start" class="primary" type="submit">Run workflow <span>→</span></button>
 <p class="caption" id="privacy"></p><p class="caption">Check model output and sources before sharing. <a href="/privacy" id="privacy-link">Data use</a></p>
 </form></section>
-<section id="results" class="panel" hidden><div class="row"><h2 id="status"></h2><button id="edit" class="link">Edit brief</button></div>
+<section id="results" class="panel" hidden><div class="row"><h2 aria-live="polite" id="status"></h2><button id="edit" class="link">Edit brief</button></div>
 <p id="subject"></p><div id="detail"></div><div id="actions"></div><p class="caption" id="usage"></p></section>
-<aside class="panel"><div class="row"><h2>Agent team</h2><span id="count">05 roles</span></div><div id="team"></div>
+<aside class="panel"><div class="row"><h2>Agent team</h2><span id="count">05 roles</span></div><progress id="meter" aria-label="Workflow progress" max="5" value="0" hidden></progress><div id="team"></div>
 <section id="engine"><strong>How it runs</strong><p id="about"></p><button id="configure" class="link">Model settings ↗</button></section></aside>
 </div>
 <footer>YUKTAM AI <span>Many Minds. One Mission.</span><button id="reset" class="link">+ New brief</button></footer>
@@ -234,7 +256,7 @@ const Forge = (() => {
   function report(r){
     return ['YUKTAM • Founder report',new Date(r.created).toISOString(),r.mode+' / '+r.status,r.brief.idea,'Audience — '+r.brief.audience,
       (r.researchStatus||'No live web search.')+' Proposed pilot only. No outreach or sales. Costs are assumptions. Check claims before sharing.',
-      r.app?'Prototype — '+r.app.name+' · '+r.checks.join(', '):'',...r.steps.map((step,i)=>[roles[i][0].toUpperCase(),...Object.entries(step).map(([k,v])=>k+'\n'+v)].join('\n\n'))].join('\n\n')
+      r.app?'Prototype — '+r.app.name+' · '+r.checks.join(', '):'',...(r.plan?r.sources||[]:[]).map(s=>'['+s.id+'] '+s.text),...r.steps.map((step,i)=>[(r.labels?.[i]||roles[i][0]).toUpperCase(),...Object.entries(step).map(([k,v])=>k+'\n'+v)].join('\n\n'))].join('\n\n')
   }
   return {tool,roles,fields,create,advance,report,check,money,evidence,validate}
 })()
@@ -265,11 +287,19 @@ const Builder=(()=>{
     if(op==='move')return rows.map(x=>x.id===id?{...x,stage:(x.stage+1)%3}:x)
     if(op==='total')return rows.reduce((s,x)=>s+(x.stage===2?x.n:0),0)
   }
-  function runtime(spec,change,key){
+  async function runtime(spec,change,key,backend){
     const $=x=>document.getElementById(x)
     const make=(k,t)=>{const e=document.createElement(k);e.textContent=t;return e}
     let rows=[]
-    try{rows=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(rows))rows=[]}catch{}
+    let version=0,busy=false
+    if(backend){
+      $('create').disabled=true
+      try{
+        const data=await(await fetch('/records')).json()
+        rows=data.rows;version=data.version
+        $('create').disabled=false
+      }catch{$('notice').textContent='Start the local server, then reload.';return}
+    }else try{rows=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(rows))rows=[]}catch{}
     document.title=$('name').textContent=spec.name
     document.documentElement.style.setProperty('--accent',({blue:'#bad4ff',amber:'#ffda93',teal:'#88e8c8',violet:'#d0baff'})[spec.color])
     $('item').textContent=spec.item;$('metric').textContent=spec.metric;$('create').textContent=spec.action
@@ -289,29 +319,41 @@ const Builder=(()=>{
       }
       if(!visible.length)$('list').append(make('p',rows.length?'No matching entries.':'Create your first entry above.'))
     }
-    function update(op,id,data){
-      rows=change(rows,op,id,data)
-      try{localStorage.setItem(key,JSON.stringify(rows))}catch{$('notice').textContent='Session only. Browser storage is disabled.'}
-      draw()
+    async function update(op,id,data){
+      if(busy)return
+      const next=change(rows,op,id,data)
+      if(backend){
+        busy=true;$('create').disabled=true
+        try{
+          const res=await fetch('/records',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version,rows:next})})
+          if(!res.ok)throw Error(res.status===409?'Changed in another tab. Reload before editing.':'Could not save. Check your entry and retry.')
+          version=(await res.json()).version
+          $('notice').textContent='Saved to your local database.'
+        }catch(e){$('notice').textContent=e.message;return}
+        finally{busy=false;$('create').disabled=false}
+      }
+      rows=next
+      if(!backend)try{localStorage.setItem(key,JSON.stringify(rows))}catch{$('notice').textContent='Session only. Browser storage is disabled.'}
+      draw();return true
     }
-    $('form').onsubmit=e=>{
+    $('form').onsubmit=async e=>{
       e.preventDefault()
       if(!$('title').value.trim())return
       $('filter').selectedIndex=0;$('search').value=''
-      update('add',Date.now(),{label:$('title').value,n:$('amount').valueAsNumber});e.target.reset()
+      if(await update('add',Date.now(),{label:$('title').value,n:$('amount').valueAsNumber}))e.target.reset()
     }
     $('search').oninput=$('filter').onchange=draw
     draw()
   }
-  function compile(raw,id){
+  function compile(raw,id,backend=false){
     const spec=validate(raw)
     if(!/^[a-z0-9-]+$/i.test(id))throw Error('Invalid app ID')
-    const src='('+runtime.toString()+')('+JSON.stringify(spec)+','+transition.toString()+','+JSON.stringify('yk-app-'+id)+')'
-    return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'"><title>Pilot</title>
+    const src='('+runtime.toString()+')('+JSON.stringify(spec)+','+transition.toString()+','+JSON.stringify('yk-app-'+id)+','+!!backend+')'
+    return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';connect-src 'self';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'"><title>Pilot</title>
 <style>*{box-sizing:border-box}body{margin:auto;padding:7vh 5%;max-width:990px;background:#0d1725;color:#f8fbff;font:16px/1.5 system-ui;overflow-wrap:anywhere}h1{font-size:clamp(36px,6vw,68px);line-height:1.06;letter-spacing:-.045em;margin:20px 0}small{color:var(--accent);display:block}form,article,nav{display:flex;gap:12px;flex-wrap:wrap;align-items:end}form,article{background:#172539;padding:20px;border-radius:16px;margin:20px 0}label,article div,nav input{flex:1;min-width:140px}input,button,select{background:#0b1420;color:white;padding:12px;border:1px solid #41516a;border-radius:9px;font:inherit;max-width:100%}label input{width:100%;margin-top:6px}button{cursor:pointer}button:first-of-type{background:var(--accent);color:#0d1725}progress{width:100%;accent-color:var(--accent)}article{align-items:center}</style>
 <small>PERSONAL WORKSPACE</small><h1 id="name"></h1><p id="progress"></p><progress max="1" id="bar"></progress>
 <form id="form"><label><span id="item"></span><input id="title" required maxlength="160"></label><label><span id="metric"></span><input id="amount" type="number" step="0.01" min="0" max="1000000000" required></label><button id="create"></button></form>
-<nav><input id="search" placeholder="Search" aria-label="Search"><select id="filter" aria-label="Filter"><option>All stages</option></select></nav><div id="list"></div><small id="notice">Stored in this browser when available.</small><script>${src.replace(/<\/script/gi,'<\\/script')}<\/script></html>`
+<nav><input id="search" placeholder="Search" aria-label="Search"><select id="filter" aria-label="Filter"><option>All stages</option></select></nav><div id="list"></div><small id="notice">${backend?'Local SQLite storage':'Stored in this browser when available.'}</small><script>${src.replace(/<\/script/gi,'<\\/script')}<\/script></html>`
   }
   function qa(spec,id){
     const html=compile(spec,id)
@@ -325,6 +367,99 @@ const Builder=(()=>{
   return {prompt,validate,compile,qa,sample}
 })()
 if(typeof module!=='undefined')module.exports=Builder
+</script><script>'use strict'
+// The model supplies data only. Server, UI and tests all come from checked templates.
+const Starter=(()=>{
+  function create(file='pilot.sqlite'){
+    const {DatabaseSync}=require('node:sqlite')
+    const fs=require('node:fs')
+    const db=new DatabaseSync(file)
+    db.exec(fs.readFileSync(__dirname+'/schema.sql','utf8'))
+    const server=require('node:http').createServer(async(req,res)=>{
+      function send(status,data,html=false){
+        res.writeHead(status,{'Content-Type':html?'text/html; charset=utf-8':'application/json','Cache-Control':'no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff'})
+        res.end(html?data:JSON.stringify(data))
+      }
+      const host='127.0.0.1:'+server.address().port
+      if(req.headers.host!==host||req.headers.origin&&req.headers.origin!=='http://'+host||req.headers['sec-fetch-site']==='cross-site')return send(403,{})
+      if(req.method==='GET'&&req.url==='/')return send(200,fs.readFileSync(__dirname+'/index.html'),true)
+      if(req.url!=='/records')return send(404,{})
+      if(req.method==='GET'){
+        const r=db.prepare('SELECT * FROM workspace WHERE id=1').get()
+        return send(200,{version:r.version,rows:JSON.parse(r.body)})
+      }
+      if(req.method!=='PUT'||req.headers['content-type']!=='application/json')return send(400,{})
+      try{
+        const parts=[]
+        let size=0
+        for await(const part of req){
+          size+=part.length
+          if(size>512000)return send(413,{})
+          parts.push(part)
+        }
+        const {rows,version}=JSON.parse(Buffer.concat(parts))
+        if(!Number.isSafeInteger(version)||!Array.isArray(rows)||rows.length>1500||rows.some(x=>!Number.isSafeInteger(x.id)||typeof x.label!=='string'||!x.label.trim()||x.label.length>160||![0,1,2].includes(x.stage)||!Number.isFinite(x.n)||x.n<0||x.n>1e9)||new Set(rows.map(x=>x.id)).size!==rows.length)return send(400,{})
+        const data=rows.map(({id,label,n,stage})=>({id,label,n,stage}))
+        const result=db.prepare('UPDATE workspace SET body=?,version=version+1 WHERE id=1 AND version=?').run(JSON.stringify(data),version)
+        return result.changes?send(200,{version:version+1}):send(409,{})
+      }catch{return send(400,{})}
+    })
+    server.on('close',()=>db.close())
+    return server
+  }
+  async function smoke(t){
+    const assert=require('node:assert/strict')
+    const app=require('./server')(':memory:')
+    await new Promise(ok=>app.listen(0,'127.0.0.1',ok))
+    t.after(()=>app.close())
+    const url='http://127.0.0.1:'+app.address().port
+    assert.equal((await fetch(url)).status,200)
+    const put=rows=>fetch(url+'/records',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:0,rows})})
+    assert.equal((await put([{}])).status,400)
+    const rows=[{id:1,label:'Test item',n:4,stage:2}]
+    assert.equal((await put(rows)).status,200)
+    assert.equal((await put(rows)).status,409)
+    assert.deepEqual((await(await fetch(url+'/records')).json()).rows,rows)
+  }
+  function files(spec,id,page,report){
+    const compiler=typeof module!=='undefined'?require('./builder'):Builder
+    return {
+      'server.js':"'use strict'\n"+create.toString()+"\nmodule.exports=create\nif(require.main===module)create().listen(5050,'127.0.0.1',()=>console.log('Open http://127.0.0.1:5050'))\n",
+      'app.test.js':"require('node:test')('Store records, validate data and reject stale edits',"+smoke.toString()+")",
+      'package.json':JSON.stringify({name:'yuktam-pilot',private:true,scripts:{start:'node server.js',test:'node --test'},engines:{node:'>=24'}},null,2),
+      'schema.sql':"CREATE TABLE IF NOT EXISTS workspace(id INTEGER PRIMARY KEY,version INTEGER,body TEXT);\nINSERT OR IGNORE INTO workspace VALUES(1,0,'[]');\n",
+      'index.html':compiler.compile(spec,id,true),
+      'landing.html':page,'report.txt':report,'.gitignore':'*.sqlite*\n.env*\nreport.txt\n',
+      'README.md':'# Your pilot\n\nInstall Node 24 or later. Run npm test, then npm start. Open http://127.0.0.1:5050. No package downloads are required.\n\nThe tracker is a local single-user prototype with SQLite storage. Keep it on your device. Back up pilot.sqlite while the app is stopped. The landing page is a static draft. Review any claims and remove private material before sharing. Add authentication and hosting controls before exposing it to others.\n'
+    }
+  }
+  // Store-only ZIP with a fixed set of UTF-8 text files.
+  function archive(...args){
+    const enc=new TextEncoder(),body=[],directory=[]
+    let offset=0
+    function record(n,fields){
+      const bytes=new Uint8Array(n),view=new DataView(bytes.buffer)
+      for(const [pos,value,len] of fields)view[len===4?'setUint32':'setUint16'](pos,value,true)
+      return bytes
+    }
+    for(const [name,value] of Object.entries(files(...args))){
+      const label=enc.encode(name),bytes=enc.encode(value)
+      let crc=-1
+      for(const b of bytes){
+        crc^=b
+        for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)
+      }
+      const fields=[[4,20],[6,2048],[12,33],[14,~crc,4],[18,bytes.length,4],[22,bytes.length,4],[26,label.length]]
+      body.push(record(30,[[0,0x04034b50,4],...fields]),label,bytes)
+      directory.push(record(46,[[0,0x02014b50,4],[4,20],...fields.map(([p,v,l])=>[p+2,v,l]),[42,offset,4]]),label)
+      offset+=30+label.length+bytes.length
+    }
+    const count=directory.length/2,size=directory.reduce((n,x)=>n+x.length,0)
+    return new Blob([...body,...directory,record(22,[[0,0x06054b50,4],[8,count],[10,count],[12,size,4],[16,offset,4]])],{type:'application/zip'})
+  }
+  return {files,archive}
+})()
+if(typeof module!=='undefined')module.exports=Starter
 </script><script>'use strict'
 const $=id=>document.getElementById(id)
 const form=document.querySelector('form'),dialog=document.querySelector('dialog')
@@ -355,19 +490,50 @@ function popup(title,...nodes){
   $('dialogTitle').textContent=title;$('dialogBody').replaceChildren(...nodes);dialog.showModal()
 }
 $('close').onclick=()=>dialog.close()
+let full=location.pathname==='/workforce'
+const specialists=[
+ ['CEO & orchestrator','Define objectives, sequence and risks.'],
+ ['Market researcher','Review evidence and audience gaps.'],
+ ['Competitor analyst','Compare alternatives and positioning.'],
+ ['Business strategist','Check costs and the business model.'],
+ ['Product manager','Propose scope for your approval.'],
+ ['UI/UX designer','Map the essential user journey.'],
+ ['Software developer','Plan architecture and implementation.'],
+ ['QA engineer','Define acceptance checks.'],
+ ['Security engineer','Identify threats and controls.'],
+ ['DevOps engineer','Plan releases and rollback.'],
+ ['Marketing specialist','Draft an acquisition experiment.'],
+ ['Growth strategist','Select metrics and decision rules.']
+]
+const roster=r=>(r?!!r.plan:full)?specialists:Forge.roles
+function selectPath(v){
+  full=v
+  mode();team()
+}
+$('fast').onclick=()=>selectPath(false)
+$('full').onclick=()=>selectPath(true)
 function mode(){
+  $('fast').setAttribute('aria-pressed',String(!full))
+  $('full').setAttribute('aria-pressed',String(full))
+
   $('webLabel').hidden=!(useModel&&config.search)
   $('account').hidden=!config.cloud
   $('account').textContent=config.email?'My account':'Sign in'
   $('mode').textContent=useModel?'Model enabled':'Offline tools'
-  $('start').firstChild.textContent=useModel?'Run with model ':'Run workflow '
+  $('start').firstChild.textContent=full&&!useModel?(config.cloud&&!config.email?'Sign in for workforce ':'Set up AI workforce '):useModel?(full?'Run AI workforce ':'Run with model '):'Run quick plan '
+  $('start').formNoValidate=full&&!useModel
   $('privacy').textContent=useModel?'Sends your brief and matching excerpts to '+config.provider+'. Usage fees may apply.':transient?'Session only. Export your report before leaving.':'Runs on this device. No API key or web search.'
+  if(full){
+    $('about').textContent='Review the first five decisions before the remaining seven specialists continue. The team creates a plan. Export a tracker after approval.'
+    $('privacy').textContent=useModel?'Sends your brief to '+config.provider+'. Up to 36 calls including retries and builds. Fees may apply.':'This workflow requires a connected model. Quick plan also runs offline.'
+    return
+  }
   $('about').textContent=useModel?'Each role calls '+config.model+' on '+config.provider+'. You review the plan before the last call.':'Offline mode uses keyword matching, calculations and templates. Connect a model for AI-generated analysis.'
 }
 function settings(){
   popup('Execution mode',el('strong','Offline tools'),el('p','Deterministic planning tools. The last 30 runs stay in this browser when local storage is available. No language model is used.'),
-    button('Use offline tools',()=>{useModel=false;mode();dialog.close();if(current)edit(current.brief)},'outline'),
-    el('p',config.model?'Model available — '+config.model+' at '+config.provider+'. Matched notes, your idea, assumptions and earlier outputs are shared with that provider. Up to 12 calls per run, including fallback and the optional developer. Model runs are saved on the server and synced to Supabase in account mode. Tavily search is opt-in.':'Set a provider key and matching model ID in .env and run npm start. Open /founder through the server. Standalone HTML supports offline tools only.'))
+    button('Use offline tools',()=>{useModel=false;selectPath(false);dialog.close();if(current)edit(current.brief)},'outline'),
+    el('p',config.model?'Model available — '+config.model+' at '+config.provider+'. Matched notes, your idea, assumptions and earlier outputs are shared with that provider. Up to 12 calls for Quick plan or 36 for Workforce, including fallback and the optional developer. Model runs are saved on the server and synced to Supabase in account mode. Tavily search is opt-in.':'Set a provider key and matching model ID in .env and run npm start. Open /founder through the server. Standalone HTML supports offline tools only.'))
   if(config.cloud&&!config.email)$('dialogBody').append(button('Sign in',account,'primary'))
   else if(config.model)$('dialogBody').append(button('Enable model calls',()=>{useModel=true;mode();dialog.close();if(current)edit(current.brief)},'primary'))
 }
@@ -381,12 +547,15 @@ const icons=[
 ]
 function team(r){
   $('team').replaceChildren()
-  $('count').textContent=r?r.steps.length+' / 5 done':'05 roles'
-  Forge.roles.forEach(([name,desc],i)=>{
+  const list=roster(r)
+  $('team').classList.toggle('large',list.length>5)
+  $('count').textContent=r?r.steps.length+' / '+list.length+' done':list.length+' roles'
+  $('meter').hidden=!r;$('meter').max=list.length;$('meter').value=r?.steps.length||0
+  list.forEach(([name,desc],i)=>{
     const done=r&&i<r.steps.length,active=r&&r.steps.length===i&&r.status==='running'
     const row=button('',()=>{selected=i;render();$('results').scrollIntoView({block:'nearest'})},'role'+(done?' ready':'')+(active?' active':'')+(done&&selected===i?' selected':''))
     const glyph=el('div',null,'glyph'),text=el('div')
-    glyph.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="'+(done?'M4 13l5 5L20 6':icons[i])+'"/></svg>'
+    glyph.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="'+(done?'M4 13l5 5L20 6':icons[i%icons.length])+'"/></svg>'
     text.append(el('strong',name),el('small',done?(selected===i?'Viewing output':'View output →'):active?'Running…':desc))
     row.disabled=!done;row.append(glyph,text);$('team').append(row)
   })
@@ -408,7 +577,8 @@ function download(name,text,type){
 }
 function landing(r){
   const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-  const [title,desc,invite]=Object.values(r.steps[4]).map(escape)
+  const fields=r.plan?[r.steps[10].Message,r.steps[4].Scope,'Interested in trying the pilot? Share how you handle this today.']:Object.values(r.steps[4])
+  const [title,desc,invite]=fields.map(escape)
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>body{margin:0;padding:12vh 8vw;font:20px/1.6 system-ui;background:radial-gradient(ellipse at top right,#254360,#071224 60%);color:#fffaf0;min-height:76vh;overflow-wrap:anywhere}main{max-width:900px}small{color:#EDCF93;letter-spacing:3px}h1{font:normal clamp(45px,7vw,100px)/1.02 Georgia;letter-spacing:-.04em}p{max-width:640px;color:#bdd0e9}section{margin-top:48px;border-left:2px solid #EDCF93;padding-left:20px;max-width:600px}</style><main><small>EARLY PILOT</small><h1>'+title+'</h1><p>'+desc+'</p><section>'+invite+'</section></main></html>'
 }
 function render(){
@@ -421,22 +591,28 @@ function render(){
   const d=$('detail'),a=$('actions')
   d.replaceChildren();a.replaceChildren()
   if(r.researchStatus)d.append(el('p',r.researchStatus,'warn'))
-  if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+Forge.roles[r.steps.length]?.[0]+'…':'Preparing research…'))
+  if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+roster(r)[r.steps.length]?.[0]+'…':'Preparing research…'))
   if(r.steps.length){
-    d.append(el('h3',Forge.roles[selected][0]))
+    d.append(el('h3',roster(r)[selected][0]))
     for(const [k,v] of Object.entries(r.steps[selected]))d.append(el('strong',k),el('p',v))
   }
-  if(selected===0)for(const x of r.web||[]){
+  if(r.plan&&r.sources?.length){
+    const refs=el('details')
+    refs.append(el('summary','Sources · '+r.sources.length))
+    for(const x of r.sources)refs.append(el('p','['+x.id+'] '+x.text))
+    d.append(refs)
+  }
+  if(r.plan||selected===0)for(const x of r.web||[]){
     const a=el('a','['+x.id+'] '+new URL(x.url).hostname,'source')
     a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';d.append(a)
   }
   if(r.status==='review'){
-    d.append(el('p','Check the four outputs under Agent team. Approve to draft a landing page. Nothing will be published.','warn'))
-    a.append(button('Approve & draft page →',()=>resume('approve'),'primary'))
+    d.append(el('p',r.plan?'Review product scope and evidence. Approve to run the seven remaining specialists.': 'Check the four outputs under Agent team. Approve to draft a landing page. Nothing will be published.','warn'))
+    a.append(button(r.plan?'Approve & continue →':'Approve & draft page →',()=>resume('approve'),'primary'))
   }
   if(r.status==='running'&&!local&&!r.saving)a.append(button('Cancel run',()=>resume('cancel')))
   if(r.error)d.append(el('p',r.error,'warn'))
-  if(['cancelled','failed'].includes(r.status)&&r.usage.length<12)a.append(button('Retry this step',()=>resume('retry'),'primary'))
+  if(['cancelled','failed'].includes(r.status)&&r.usage.length<(r.plan?36:12))a.append(button('Retry this step',()=>resume('retry'),'primary'))
   if(r.status==='complete')a.append(button('Download landing page',()=>download('pilot-page.html',landing(r),'text/html'),'primary'))
   if(r.status==='complete'&&!r.app){
     d.append(el('p','Build a single-user browser tracker with custom fields, three stages, a goal and search. '+(local?'This uses a local template.':'The developer agent chooses the fields and workflow. Extra model usage may apply.'),'warn'))
@@ -449,6 +625,8 @@ function render(){
   if(r.app){
     d.append(el('p',r.app.name+' · Passed checks — '+r.checks.join(', '),'warn'))
     a.append(button('Download app HTML',()=>download('index.html',Builder.compile(r.app,r.id),'text/html'),'primary'))
+    a.append(button('Download source ZIP',()=>download('yuktam-starter.zip',Starter.archive(r.app,r.id,landing(r),Forge.report(r)),'application/zip'),'primary'))
+    d.append(el('p','The source ZIP includes a local Node server, SQLite database schema, tests, landing page and report. Review before sharing.','warn'))
     a.append(button('Export app spec',()=>download('app.json',JSON.stringify(r.app,null,2),'application/json')))
   }
   if(config.lab&&!local&&r.status==='complete'&&!r.code){
@@ -466,7 +644,7 @@ function render(){
   $('usage').textContent=local?'Offline tools · No AI calls'+(transient?' · Session only':''):r.mode+' · '+r.usage.length+' calls'+(r.usage.length&&r.usage.every(x=>x.input!==null)?' · '+(sum('input')+sum('output'))+' tokens':' · Tokens unavailable')+(r.usage.length&&r.usage.every(x=>x.usd!==null)?' · ~$'+sum('usd').toFixed(5):' · Cost unavailable')
   if(r.usage.some(x=>x.tool))$('usage').textContent+=' · Tools used: '+r.usage.filter(x=>x.tool).map(x=>x.tool.replaceAll('_',' ')).join(', ')
   if(!local){
-    const history=r.usage.map(x=>(Forge.roles[x.role]?.[0]||'Developer')+' · '+x.provider+' / '+x.model)
+    const history=r.usage.map(x=>((x.task||roster(r)[x.role]?.[0])||'Developer')+' · '+x.provider+' / '+x.model+(Number.isInteger(x.httpStatus)?' · HTTP '+x.httpStatus:''))
     if(history.length){const log=el('details');log.append(el('summary','Execution log'));history.forEach(row=>log.append(el('p',row)));d.append(log)}
     if(config.cloud){
       $('usage').textContent+=' · Cloud '+(r.sync||'pending')
@@ -478,7 +656,7 @@ function render(){
 function show(r){
   clearTimeout(poll)
   if(current?.id!==r.id||r.steps.length!==current.steps.length)selected=Math.max(0,r.steps.length-1)
-  current=r;render()
+  full=!!r.plan;current=r;mode();render()
   if(r.status==='running'&&r.mode!=='Offline')poll=setTimeout(()=>invoke(()=>loadRun(r.id)),800)
 }
 async function loadRun(id){
@@ -499,10 +677,11 @@ async function resume(action){
 form.onsubmit=e=>{
   e.preventDefault()
   invoke(async()=>{
+    if(full&&!useModel)return config.cloud&&!config.email?account():settings()
     const b=read()
     $('start').disabled=true
     try{
-      if(useModel)show(await api('runs','POST',{...b,search:$('web').checked}))
+      if(useModel)show(await api('runs','POST',{...b,workforce:full,search:config.search&&$('web').checked}))
       else await localRun(Forge.create(b))
       $('results').scrollIntoView({block:'nearest'})
     }finally{$('start').disabled=false}
@@ -511,12 +690,12 @@ form.onsubmit=e=>{
 $('history').onclick=()=>invoke(async()=>{
   const data=config.token&&(!config.cloud||config.email)?await api('runs'):[]
   const list=[...cache,...(data.list||data)].sort((a,b)=>b.created-a.created)
-  popup('Run history',el('p',data.warning?'Sync unavailable. Showing cached runs.':list.length?'Recent runs':'Your first completed brief will appear here.'))
+  popup('Projects',el('p',data.warning?'Sync unavailable. Showing cached runs.':list.length?'Recent runs':'Your first completed brief will appear here.'))
   for(const r of list){
     const item=el('div',null,'history')
     const open=button('',()=>{dialog.close();useModel=r.mode!=='Offline';mode();show(r)})
     const title=el('div',r.brief.idea.slice(0,62))
-    title.append(el('small',new Date(r.created).toLocaleString()+' · '+r.mode+' · '+r.status))
+    title.append(el('small',new Date(r.created).toLocaleString()+' · '+(r.plan?'Workforce':r.mode==='Offline'?'Offline':'Quick plan')+' · '+r.status))
     open.append(title);item.append(open)
     if(r.status!=='running')item.append(button('Delete',async()=>{
       if(!confirm('Permanently delete this saved run?'))return
@@ -578,21 +757,30 @@ function account(){
   const box=$('dialogBody')
   if(b.enabled){
     const change=async action=>{
-      if(action==='cancel'&&!confirm('Cancel the test subscription immediately?'))return
+      if(action==='cancel'&&!confirm('Cancel the subscription and end paid access immediately?'))return
+      if(b.live&&action==='subscribe'&&!confirm('Create a Razorpay checkout for ₹'+b.price/100+' per month for 12 cycles? Payment requires confirmation on Razorpay.'))return
       config.billing=await api('billing/'+action,'POST')
       account()
     }
-    box.append(el('strong','Razorpay · Test mode'),el('p','Plan status — '+b.state+'. A paid test subscription gives 30 AI runs a day for up to 12 billing cycles. Check the amount and interval on the hosted test page.'))
-    if(['none','completed','expired','cancelled'].includes(b.state))box.append(button('Create test checkout',()=>change('subscribe'),'primary'))
+    if(b.live){
+      const terms=el('a','Billing terms and cancellation policy','source')
+      terms.href=b.terms;terms.target='_blank';terms.rel='noopener noreferrer'
+      box.append(el('strong','Founder Plus · ₹'+(b.price/100).toFixed(2)+' per month'),el('p','Status — '+b.state+'. 30 runs per UTC day for up to 12 monthly charges. Cancel from this account to end access immediately.'),terms)
+    }else box.append(el('strong','Razorpay · Test mode'),el('p','Plan status — '+b.state+'. A paid test subscription gives 30 AI runs a day for up to 12 billing cycles. Check the amount and interval on the hosted test page.'))
+    if(['none','completed','expired','cancelled'].includes(b.state))box.append(button(b.live?'Create checkout':'Create test checkout',()=>change('subscribe'),'primary'))
     else{
       if(b.link){
-        const link=el('a','Open test checkout','source')
+        const link=el('a',b.live?'Continue to Razorpay':'Open test checkout','source')
         link.href=b.link;link.target='_blank';link.rel='noopener noreferrer';box.append(link)
       }
       if(b.state==='reconcile')box.append(el('p','The checkout result is unknown. Ask the operator to reconcile it in Razorpay.'))
-      else box.append(button('Refresh plan',()=>change('refresh'),'outline'),button('Cancel test subscription',()=>change('cancel'),'link'))
+      else box.append(button('Refresh plan',()=>change('refresh'),'outline'),button(b.live?'Cancel subscription':'Cancel test subscription',()=>change('cancel'),'link'))
     }
   }
+  if(config.admin)box.append(button('Service overview',async()=>{
+    const stats=await api('admin')
+    popup('Service overview',el('p',stats.users+' project owners · '+stats.active+' running · '+stats.unsynced+' sync failures'),el('strong','Last 24 hours'),...Object.entries(stats.events).map(([k,n])=>el('p',k+' · '+n)),el('p','Site limit · '+stats.dailyLimit+' starts per UTC day'))
+  },'outline'))
   box.append(button('Sign out',async()=>{await api('auth/logout','POST');location.reload()},'outline'))
 }
 $('account').onclick=()=>invoke(async()=>{config=await api('config');mode();account()})
@@ -612,7 +800,11 @@ if(location.protocol==='file:'){
 }else if(document.documentElement.dataset.preview==='offline'){
   $('privacy').textContent='Private preview · Offline tools. Run the server package for connected AI.'
 }
-else api('config').then(connect).catch(()=>{$('privacy').textContent='Server unavailable. Offline tools only.'})
+else api('config').then(c=>{
+  connect(c)
+  if(location.hash==='#signin'&&c.cloud&&!c.email)account()
+  if(location.hash==='#example')$('example').click()
+}).catch(()=>{$('privacy').textContent='Server unavailable. Offline tools only.'})
 
 try{
   const draft=JSON.parse(sessionStorage.getItem('yk.brief')||'null')

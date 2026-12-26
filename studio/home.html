@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YUKTAM AI — Turn your startup idea into a working prototype</title>
+<meta name="description" content="Explore a startup idea with a team of AI specialists. Research the market, test your pricing and export a working tracker and landing page.">
+<meta name="theme-color" content="#060b15"><meta property="og:title" content="YUKTAM AI · Your startup workspace"><meta property="og:type" content="website">
+<link rel="icon" href="/media/logo.png"><link rel="stylesheet" href="/studio/home.css">
+<script defer src="/studio/home.js"></script></head>
+<body>
+<a class="skip" href="#idea">Skip to your idea</a>
+<header><nav>
+<a class="logo" href="/" aria-label="YUKTAM home"><svg width="33" height="34" viewBox="0 0 34 36" fill="none" stroke="currentColor" stroke-width="4"><path d="M2 4L14 19V33M32 4L20 19V33M10 3L17 12L24 3"/></svg>YUKTAM</a>
+<div class="links" id="links"><a href="#process">How it works</a><a href="#agents">Agents</a><a href="/projects">Examples</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></div>
+<div class="right"><a id="login" href="/founder#signin" hidden>Sign in</a><a class="outline" href="/founder">Open workspace <span>↗</span></a>
+<button id="menu" aria-label="Toggle navigation" aria-controls="links" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M2 8H22M2 16H22" stroke="currentColor" stroke-width="1.6"/></svg></button></div></nav></header>
+<main>
+<section id="hero">
+<canvas aria-hidden="true"></canvas>
+<div class="inner">
+<a class="badge" href="#agents"><svg viewBox="0 0 18 18" width="17" height="17" fill="currentColor"><path d="M8 1Q9 8 15 9Q9 10 8 17Q7 10 1 9Q7 8 8 1M15 0Q15 3 18 3Q15 4 15 7Q14 4 12 3Q14 3 15 0"/></svg> Meet your 12 AI specialists <span>›</span></a>
+<h1>From startup idea<br>to <em>working prototype.</em></h1>
+<p class="lead">Research your market, test your pricing and build a first version<br class="wide"> with an AI team that works from one brief.</p>
+<form id="composer">
+<label class="sr" for="idea">Your startup idea</label>
+<textarea id="idea" maxlength="750" rows="2" placeholder="Describe the startup you want to build…" required minlength="10"></textarea>
+<div class="tools"><button id="inspire" type="button"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5H5C8 5 12 15 15 15H18M15 12L18 15L15 18M2 15H5L8 12M12 8L15 5H18L15 2M18 5L15 8"/></svg>Inspire me</button>
+<button class="primary" type="submit">Start building <span>→</span></button></div>
+</form>
+<div class="examples"><span>Try an idea</span><button>Study planner</button><button>Client portal</button><button>Booking tool</button></div>
+<p id="notice" role="status">Try the free workspace without signing up.</p>
+</div>
+<a href="#process" class="explore" aria-label="Explore the workflow">↓</a>
+</section>
+<section class="block" id="process"><div class="eyebrow">01 &nbsp; / &nbsp; The workflow</div>
+<h2>Start small. <em>Test early.</em></h2>
+<div class="split"><div class="steps">
+<button aria-pressed="true" data-step="0"><b>01</b><strong>Define the problem</strong><small>Choose your first audience and bring your own research notes. Add a web search for fresh sources.</small></button>
+<button aria-pressed="false" data-step="1"><b>02</b><strong>Review the business case</strong><small>See how the price and cost of serving each customer affect your break-even point.</small></button>
+<button aria-pressed="false" data-step="2"><b>03</b><strong>Try a working prototype</strong><small>Approve the scope and export a landing page or a three-stage tracker with a local server and database.</small></button>
+</div>
+<div class="sample"><div class="samplebar"><span>Life Pilot</span><small>Example project</small></div><div id="sample" aria-live="polite"></div><a class="textlink" href="/founder#example">Open this example →</a></div>
+</div></section>
+<section class="block" id="agents"><div class="eyebrow">02 &nbsp; / &nbsp; AI workforce</div><h2>Twelve roles. <em>One brief.</em></h2>
+<p class="copy">Each specialist builds on earlier decisions. After the product manager defines the scope, you choose whether to continue.</p>
+<div id="roles"></div>
+<a class="primary" href="/workforce">Explore the team <span>↗</span></a></section>
+<section class="block" id="pricing"><div class="eyebrow">03 &nbsp; / &nbsp; Pricing</div><h2>Choose your <em>workspace.</em></h2>
+<div class="split tiers"><article><h3>Starter</h3><strong>Free</strong><p>Use five offline planning tools, calculate break-even and download a landing page and tracker. Your drafts stay in this browser.</p><a class="outline" href="/founder">Open Starter ↗</a></article>
+<article><h3>Founder</h3><strong id="access">AI access</strong><p id="plan">Get AI-generated plans with approval checkpoints, optional research and project history. Availability depends on the connected services.</p><a class="outline" href="/workforce">View AI workspace ↗</a></article></div></section>
+<section id="faq" class="block"><div class="eyebrow">04 &nbsp; / &nbsp; FAQ</div><h2>Before you <em>start.</em></h2>
+<details><summary>What can I actually build?</summary><p>Export a pilot landing page, a founder report and a working tracker for projects, leads or requests. The tracker includes three stages, search and totals. Download it as browser HTML or a Node and SQLite starter project.</p></details>
+<details><summary>Which decisions stay with me?</summary><p>You approve the proposed scope, verify the sources and decide what to share. YUKTAM does not contact customers, charge them or deploy the generated project.</p></details>
+<details><summary>Where does my idea go?</summary><p>The starter workflow runs in your browser. Enabling AI sends your brief to configured model providers. You choose whether to include web search. See the <a href="/privacy">data guide</a> for storage and deletion.</p></details>
+<details><summary>Can I see a demo first?</summary><p>Try the interactive <a href="/projects/social-feed">TutorLoop booking demo</a> or explore the <a href="/studio#blueprint">original studio blueprint</a>.</p></details>
+</section></main>
+<footer><a class="logo" href="/">YUKTAM</a><a href="/studio">Studio</a><a href="/about">About</a><a href="/journal">Insights</a><a href="/privacy">Data use</a><a href="#hero">Back to top ↑</a></footer>
+</body></html>

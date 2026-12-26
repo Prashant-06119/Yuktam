@@ -1,16 +1,12 @@
-# Release verification
+# Verification
 
-Run npm run build and npm test in the extracted folder with Node 24+. This is a pilot build for connected testing.
+Run `npm run build`, `npm test` and `npm run doctor` with Node 24. The release suite includes 58 tests. Hosted tests use simulated service responses. No real accounts, purchases or vendor inference are needed. GitHub Actions additionally builds the Docker image and exercises the optional isolated runner.
 
-- The suite includes 24 tests on Node 24.24.0 under Linux. It runs real HTTP handlers and SQLite, checks the 30 HTML routes, alias redirects, referenced local assets, private paths, CSP, compression, video ranges, cache validation, sitemap and a single-use idea transfer. The transfer test runs the sending and receiving functions against simulated storage.
-- Browser checks during integration covered the uploaded homepage and the café blueprint example. The preview browser blocked the navigation check into Founder. The final site has not had a complete mobile, browser compatibility, accessibility or load audit. The earlier standalone workspace was exercised in Chromium with Life Pilot, approval and the tracker HTML export. Validate the integrated flow in staging.
-- Supabase, model providers, Tavily, connection checks and Razorpay are tested with simulated responses. Tests cover account separation, cloud restoration, search references, malformed output, quota boundaries, cancellation, retries, app syntax, invalid billing signatures and duplicate webhook delivery.
-- The JavaScript harness correctly distinguishes a deliberately wrong fixed case. The repair loop uses simulated results. No running Docker daemon was available. Run node docker-check.js on a machine with Docker for the container smoke test.
-- No real project credentials were used. Outstanding checks include live JSON model compatibility, cost, Supabase migration, sign-in and email confirmation, Tavily results, Razorpay sandbox checkout and webhook delivery, a production host and Windows launcher execution.
+## Staging exercise
 
-## Before inviting users
-
-1. Open the homepage, try Café orders, continue in Founder and check the imported idea. Add an audience. Run the offline tools and approve the draft. Export a report and a tracker. Check History after refresh.
-2. Try the TutorLoop booking demo and its idea handoff, the menu on a narrow screen, the showreel, keyboard controls and reduced motion.
-3. Configure staging secrets following START-HERE.md. Run npm run check:connections and one short connected run per selected model. Check tokens and costs on the provider dashboard.
-4. Sign out, use another test account and verify isolation. Restore and remove the first account's test report. Check the deployment checklist in DEPLOYMENT.md.
+- On desktop and mobile try the homepage examples, keyboard navigation, reduced motion, Studio video and the Founder draft handoff. Confirm the actual HTTPS domain and no console or CSP errors.
+- Run an offline quick plan, approve, reload Projects, download the report, landing page, HTML tracker and source ZIP. Run the exported tests and server. Add and reopen a record.
+- Register separate users A and B. Check email confirmation, expiry, logout and sign-in. Verify B cannot access A's project by ID. Check cloud restoration and deletion. Confirm only authorized admins see aggregate metrics.
+- Run both models of planning with a real provider. Review 5 of 12 roles, restart at review, then approve. Check citations against Tavily sources when opted in. Test invalid model output, timeout, cancellation, retry and quota exhaustion. Compare reported usage to vendor logs.
+- Exercise the entire billing sandbox described in RELEASE.md. Verify that paid access only follows a confirmed paid cycle, and wrong amounts and invalid webhooks fail.
+- Rehearse backup restoration in isolation. Check health and readiness, storage alerts, provider budgets, request throttling, service restart and rollback. Record evidence for the release commit.

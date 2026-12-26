@@ -1,5 +1,5 @@
 const {dict,slugs,cases,articles,journalSlugs,heading}=window.Y
-const path=location.pathname.replace(/\/$/,'')||'/',index=['/','/projects','/journal'].indexOf(path)
+const path=location.pathname.replace(/\/$/,'')||'/',index=['/studio','/projects','/journal'].indexOf(path)
 const pageTitle=heading[index],seen=new WeakMap()
 function adapt(n){
  if(!n.parentElement||n.parentElement.closest('script,style,noscript,svg'))return

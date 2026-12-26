@@ -28,19 +28,50 @@ function popup(title,...nodes){
   $('dialogTitle').textContent=title;$('dialogBody').replaceChildren(...nodes);dialog.showModal()
 }
 $('close').onclick=()=>dialog.close()
+let full=location.pathname==='/workforce'
+const specialists=[
+ ['CEO & orchestrator','Define objectives, sequence and risks.'],
+ ['Market researcher','Review evidence and audience gaps.'],
+ ['Competitor analyst','Compare alternatives and positioning.'],
+ ['Business strategist','Check costs and the business model.'],
+ ['Product manager','Propose scope for your approval.'],
+ ['UI/UX designer','Map the essential user journey.'],
+ ['Software developer','Plan architecture and implementation.'],
+ ['QA engineer','Define acceptance checks.'],
+ ['Security engineer','Identify threats and controls.'],
+ ['DevOps engineer','Plan releases and rollback.'],
+ ['Marketing specialist','Draft an acquisition experiment.'],
+ ['Growth strategist','Select metrics and decision rules.']
+]
+const roster=r=>(r?!!r.plan:full)?specialists:Forge.roles
+function selectPath(v){
+  full=v
+  mode();team()
+}
+$('fast').onclick=()=>selectPath(false)
+$('full').onclick=()=>selectPath(true)
 function mode(){
+  $('fast').setAttribute('aria-pressed',String(!full))
+  $('full').setAttribute('aria-pressed',String(full))
+
   $('webLabel').hidden=!(useModel&&config.search)
   $('account').hidden=!config.cloud
   $('account').textContent=config.email?'My account':'Sign in'
   $('mode').textContent=useModel?'Model enabled':'Offline tools'
-  $('start').firstChild.textContent=useModel?'Run with model ':'Run workflow '
+  $('start').firstChild.textContent=full&&!useModel?(config.cloud&&!config.email?'Sign in for workforce ':'Set up AI workforce '):useModel?(full?'Run AI workforce ':'Run with model '):'Run quick plan '
+  $('start').formNoValidate=full&&!useModel
   $('privacy').textContent=useModel?'Sends your brief and matching excerpts to '+config.provider+'. Usage fees may apply.':transient?'Session only. Export your report before leaving.':'Runs on this device. No API key or web search.'
+  if(full){
+    $('about').textContent='Review the first five decisions before the remaining seven specialists continue. The team creates a plan. Export a tracker after approval.'
+    $('privacy').textContent=useModel?'Sends your brief to '+config.provider+'. Up to 36 calls including retries and builds. Fees may apply.':'This workflow requires a connected model. Quick plan also runs offline.'
+    return
+  }
   $('about').textContent=useModel?'Each role calls '+config.model+' on '+config.provider+'. You review the plan before the last call.':'Offline mode uses keyword matching, calculations and templates. Connect a model for AI-generated analysis.'
 }
 function settings(){
   popup('Execution mode',el('strong','Offline tools'),el('p','Deterministic planning tools. The last 30 runs stay in this browser when local storage is available. No language model is used.'),
-    button('Use offline tools',()=>{useModel=false;mode();dialog.close();if(current)edit(current.brief)},'outline'),
-    el('p',config.model?'Model available — '+config.model+' at '+config.provider+'. Matched notes, your idea, assumptions and earlier outputs are shared with that provider. Up to 12 calls per run, including fallback and the optional developer. Model runs are saved on the server and synced to Supabase in account mode. Tavily search is opt-in.':'Set a provider key and matching model ID in .env and run npm start. Open /founder through the server. Standalone HTML supports offline tools only.'))
+    button('Use offline tools',()=>{useModel=false;selectPath(false);dialog.close();if(current)edit(current.brief)},'outline'),
+    el('p',config.model?'Model available — '+config.model+' at '+config.provider+'. Matched notes, your idea, assumptions and earlier outputs are shared with that provider. Up to 12 calls for Quick plan or 36 for Workforce, including fallback and the optional developer. Model runs are saved on the server and synced to Supabase in account mode. Tavily search is opt-in.':'Set a provider key and matching model ID in .env and run npm start. Open /founder through the server. Standalone HTML supports offline tools only.'))
   if(config.cloud&&!config.email)$('dialogBody').append(button('Sign in',account,'primary'))
   else if(config.model)$('dialogBody').append(button('Enable model calls',()=>{useModel=true;mode();dialog.close();if(current)edit(current.brief)},'primary'))
 }
@@ -54,12 +85,15 @@ const icons=[
 ]
 function team(r){
   $('team').replaceChildren()
-  $('count').textContent=r?r.steps.length+' / 5 done':'05 roles'
-  Forge.roles.forEach(([name,desc],i)=>{
+  const list=roster(r)
+  $('team').classList.toggle('large',list.length>5)
+  $('count').textContent=r?r.steps.length+' / '+list.length+' done':list.length+' roles'
+  $('meter').hidden=!r;$('meter').max=list.length;$('meter').value=r?.steps.length||0
+  list.forEach(([name,desc],i)=>{
     const done=r&&i<r.steps.length,active=r&&r.steps.length===i&&r.status==='running'
     const row=button('',()=>{selected=i;render();$('results').scrollIntoView({block:'nearest'})},'role'+(done?' ready':'')+(active?' active':'')+(done&&selected===i?' selected':''))
     const glyph=el('div',null,'glyph'),text=el('div')
-    glyph.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="'+(done?'M4 13l5 5L20 6':icons[i])+'"/></svg>'
+    glyph.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="'+(done?'M4 13l5 5L20 6':icons[i%icons.length])+'"/></svg>'
     text.append(el('strong',name),el('small',done?(selected===i?'Viewing output':'View output →'):active?'Running…':desc))
     row.disabled=!done;row.append(glyph,text);$('team').append(row)
   })
@@ -81,7 +115,8 @@ function download(name,text,type){
 }
 function landing(r){
   const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-  const [title,desc,invite]=Object.values(r.steps[4]).map(escape)
+  const fields=r.plan?[r.steps[10].Message,r.steps[4].Scope,'Interested in trying the pilot? Share how you handle this today.']:Object.values(r.steps[4])
+  const [title,desc,invite]=fields.map(escape)
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>body{margin:0;padding:12vh 8vw;font:20px/1.6 system-ui;background:radial-gradient(ellipse at top right,#254360,#071224 60%);color:#fffaf0;min-height:76vh;overflow-wrap:anywhere}main{max-width:900px}small{color:#EDCF93;letter-spacing:3px}h1{font:normal clamp(45px,7vw,100px)/1.02 Georgia;letter-spacing:-.04em}p{max-width:640px;color:#bdd0e9}section{margin-top:48px;border-left:2px solid #EDCF93;padding-left:20px;max-width:600px}</style><main><small>EARLY PILOT</small><h1>'+title+'</h1><p>'+desc+'</p><section>'+invite+'</section></main></html>'
 }
 function render(){
@@ -94,22 +129,28 @@ function render(){
   const d=$('detail'),a=$('actions')
   d.replaceChildren();a.replaceChildren()
   if(r.researchStatus)d.append(el('p',r.researchStatus,'warn'))
-  if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+Forge.roles[r.steps.length]?.[0]+'…':'Preparing research…'))
+  if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+roster(r)[r.steps.length]?.[0]+'…':'Preparing research…'))
   if(r.steps.length){
-    d.append(el('h3',Forge.roles[selected][0]))
+    d.append(el('h3',roster(r)[selected][0]))
     for(const [k,v] of Object.entries(r.steps[selected]))d.append(el('strong',k),el('p',v))
   }
-  if(selected===0)for(const x of r.web||[]){
+  if(r.plan&&r.sources?.length){
+    const refs=el('details')
+    refs.append(el('summary','Sources · '+r.sources.length))
+    for(const x of r.sources)refs.append(el('p','['+x.id+'] '+x.text))
+    d.append(refs)
+  }
+  if(r.plan||selected===0)for(const x of r.web||[]){
     const a=el('a','['+x.id+'] '+new URL(x.url).hostname,'source')
     a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';d.append(a)
   }
   if(r.status==='review'){
-    d.append(el('p','Check the four outputs under Agent team. Approve to draft a landing page. Nothing will be published.','warn'))
-    a.append(button('Approve & draft page →',()=>resume('approve'),'primary'))
+    d.append(el('p',r.plan?'Review product scope and evidence. Approve to run the seven remaining specialists.': 'Check the four outputs under Agent team. Approve to draft a landing page. Nothing will be published.','warn'))
+    a.append(button(r.plan?'Approve & continue →':'Approve & draft page →',()=>resume('approve'),'primary'))
   }
   if(r.status==='running'&&!local&&!r.saving)a.append(button('Cancel run',()=>resume('cancel')))
   if(r.error)d.append(el('p',r.error,'warn'))
-  if(['cancelled','failed'].includes(r.status)&&r.usage.length<12)a.append(button('Retry this step',()=>resume('retry'),'primary'))
+  if(['cancelled','failed'].includes(r.status)&&r.usage.length<(r.plan?36:12))a.append(button('Retry this step',()=>resume('retry'),'primary'))
   if(r.status==='complete')a.append(button('Download landing page',()=>download('pilot-page.html',landing(r),'text/html'),'primary'))
   if(r.status==='complete'&&!r.app){
     d.append(el('p','Build a single-user browser tracker with custom fields, three stages, a goal and search. '+(local?'This uses a local template.':'The developer agent chooses the fields and workflow. Extra model usage may apply.'),'warn'))
@@ -122,6 +163,8 @@ function render(){
   if(r.app){
     d.append(el('p',r.app.name+' · Passed checks — '+r.checks.join(', '),'warn'))
     a.append(button('Download app HTML',()=>download('index.html',Builder.compile(r.app,r.id),'text/html'),'primary'))
+    a.append(button('Download source ZIP',()=>download('yuktam-starter.zip',Starter.archive(r.app,r.id,landing(r),Forge.report(r)),'application/zip'),'primary'))
+    d.append(el('p','The source ZIP includes a local Node server, SQLite database schema, tests, landing page and report. Review before sharing.','warn'))
     a.append(button('Export app spec',()=>download('app.json',JSON.stringify(r.app,null,2),'application/json')))
   }
   if(config.lab&&!local&&r.status==='complete'&&!r.code){
@@ -139,7 +182,7 @@ function render(){
   $('usage').textContent=local?'Offline tools · No AI calls'+(transient?' · Session only':''):r.mode+' · '+r.usage.length+' calls'+(r.usage.length&&r.usage.every(x=>x.input!==null)?' · '+(sum('input')+sum('output'))+' tokens':' · Tokens unavailable')+(r.usage.length&&r.usage.every(x=>x.usd!==null)?' · ~$'+sum('usd').toFixed(5):' · Cost unavailable')
   if(r.usage.some(x=>x.tool))$('usage').textContent+=' · Tools used: '+r.usage.filter(x=>x.tool).map(x=>x.tool.replaceAll('_',' ')).join(', ')
   if(!local){
-    const history=r.usage.map(x=>(Forge.roles[x.role]?.[0]||'Developer')+' · '+x.provider+' / '+x.model+(Number.isInteger(x.httpStatus)?' · HTTP '+x.httpStatus:''))
+    const history=r.usage.map(x=>((x.task||roster(r)[x.role]?.[0])||'Developer')+' · '+x.provider+' / '+x.model+(Number.isInteger(x.httpStatus)?' · HTTP '+x.httpStatus:''))
     if(history.length){const log=el('details');log.append(el('summary','Execution log'));history.forEach(row=>log.append(el('p',row)));d.append(log)}
     if(config.cloud){
       $('usage').textContent+=' · Cloud '+(r.sync||'pending')
@@ -151,7 +194,7 @@ function render(){
 function show(r){
   clearTimeout(poll)
   if(current?.id!==r.id||r.steps.length!==current.steps.length)selected=Math.max(0,r.steps.length-1)
-  current=r;render()
+  full=!!r.plan;current=r;mode();render()
   if(r.status==='running'&&r.mode!=='Offline')poll=setTimeout(()=>invoke(()=>loadRun(r.id)),800)
 }
 async function loadRun(id){
@@ -172,10 +215,11 @@ async function resume(action){
 form.onsubmit=e=>{
   e.preventDefault()
   invoke(async()=>{
+    if(full&&!useModel)return config.cloud&&!config.email?account():settings()
     const b=read()
     $('start').disabled=true
     try{
-      if(useModel)show(await api('runs','POST',{...b,search:$('web').checked}))
+      if(useModel)show(await api('runs','POST',{...b,workforce:full,search:config.search&&$('web').checked}))
       else await localRun(Forge.create(b))
       $('results').scrollIntoView({block:'nearest'})
     }finally{$('start').disabled=false}
@@ -184,12 +228,12 @@ form.onsubmit=e=>{
 $('history').onclick=()=>invoke(async()=>{
   const data=config.token&&(!config.cloud||config.email)?await api('runs'):[]
   const list=[...cache,...(data.list||data)].sort((a,b)=>b.created-a.created)
-  popup('Run history',el('p',data.warning?'Sync unavailable. Showing cached runs.':list.length?'Recent runs':'Your first completed brief will appear here.'))
+  popup('Projects',el('p',data.warning?'Sync unavailable. Showing cached runs.':list.length?'Recent runs':'Your first completed brief will appear here.'))
   for(const r of list){
     const item=el('div',null,'history')
     const open=button('',()=>{dialog.close();useModel=r.mode!=='Offline';mode();show(r)})
     const title=el('div',r.brief.idea.slice(0,62))
-    title.append(el('small',new Date(r.created).toLocaleString()+' · '+r.mode+' · '+r.status))
+    title.append(el('small',new Date(r.created).toLocaleString()+' · '+(r.plan?'Workforce':r.mode==='Offline'?'Offline':'Quick plan')+' · '+r.status))
     open.append(title);item.append(open)
     if(r.status!=='running')item.append(button('Delete',async()=>{
       if(!confirm('Permanently delete this saved run?'))return
@@ -251,21 +295,30 @@ function account(){
   const box=$('dialogBody')
   if(b.enabled){
     const change=async action=>{
-      if(action==='cancel'&&!confirm('Cancel the test subscription immediately?'))return
+      if(action==='cancel'&&!confirm('Cancel the subscription and end paid access immediately?'))return
+      if(b.live&&action==='subscribe'&&!confirm('Create a Razorpay checkout for ₹'+b.price/100+' per month for 12 cycles? Payment requires confirmation on Razorpay.'))return
       config.billing=await api('billing/'+action,'POST')
       account()
     }
-    box.append(el('strong','Razorpay · Test mode'),el('p','Plan status — '+b.state+'. A paid test subscription gives 30 AI runs a day for up to 12 billing cycles. Check the amount and interval on the hosted test page.'))
-    if(['none','completed','expired','cancelled'].includes(b.state))box.append(button('Create test checkout',()=>change('subscribe'),'primary'))
+    if(b.live){
+      const terms=el('a','Billing terms and cancellation policy','source')
+      terms.href=b.terms;terms.target='_blank';terms.rel='noopener noreferrer'
+      box.append(el('strong','Founder Plus · ₹'+(b.price/100).toFixed(2)+' per month'),el('p','Status — '+b.state+'. 30 runs per UTC day for up to 12 monthly charges. Cancel from this account to end access immediately.'),terms)
+    }else box.append(el('strong','Razorpay · Test mode'),el('p','Plan status — '+b.state+'. A paid test subscription gives 30 AI runs a day for up to 12 billing cycles. Check the amount and interval on the hosted test page.'))
+    if(['none','completed','expired','cancelled'].includes(b.state))box.append(button(b.live?'Create checkout':'Create test checkout',()=>change('subscribe'),'primary'))
     else{
       if(b.link){
-        const link=el('a','Open test checkout','source')
+        const link=el('a',b.live?'Continue to Razorpay':'Open test checkout','source')
         link.href=b.link;link.target='_blank';link.rel='noopener noreferrer';box.append(link)
       }
       if(b.state==='reconcile')box.append(el('p','The checkout result is unknown. Ask the operator to reconcile it in Razorpay.'))
-      else box.append(button('Refresh plan',()=>change('refresh'),'outline'),button('Cancel test subscription',()=>change('cancel'),'link'))
+      else box.append(button('Refresh plan',()=>change('refresh'),'outline'),button(b.live?'Cancel subscription':'Cancel test subscription',()=>change('cancel'),'link'))
     }
   }
+  if(config.admin)box.append(button('Service overview',async()=>{
+    const stats=await api('admin')
+    popup('Service overview',el('p',stats.users+' project owners · '+stats.active+' running · '+stats.unsynced+' sync failures'),el('strong','Last 24 hours'),...Object.entries(stats.events).map(([k,n])=>el('p',k+' · '+n)),el('p','Site limit · '+stats.dailyLimit+' starts per UTC day'))
+  },'outline'))
   box.append(button('Sign out',async()=>{await api('auth/logout','POST');location.reload()},'outline'))
 }
 $('account').onclick=()=>invoke(async()=>{config=await api('config');mode();account()})
@@ -285,7 +338,11 @@ if(location.protocol==='file:'){
 }else if(document.documentElement.dataset.preview==='offline'){
   $('privacy').textContent='Private preview · Offline tools. Run the server package for connected AI.'
 }
-else api('config').then(connect).catch(()=>{$('privacy').textContent='Server unavailable. Offline tools only.'})
+else api('config').then(c=>{
+  connect(c)
+  if(location.hash==='#signin'&&c.cloud&&!c.email)account()
+  if(location.hash==='#example')$('example').click()
+}).catch(()=>{$('privacy').textContent='Server unavailable. Offline tools only.'})
 
 try{
   const draft=JSON.parse(sessionStorage.getItem('yk.brief')||'null')

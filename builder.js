@@ -24,11 +24,19 @@ const Builder=(()=>{
     if(op==='move')return rows.map(x=>x.id===id?{...x,stage:(x.stage+1)%3}:x)
     if(op==='total')return rows.reduce((s,x)=>s+(x.stage===2?x.n:0),0)
   }
-  function runtime(spec,change,key){
+  async function runtime(spec,change,key,backend){
     const $=x=>document.getElementById(x)
     const make=(k,t)=>{const e=document.createElement(k);e.textContent=t;return e}
     let rows=[]
-    try{rows=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(rows))rows=[]}catch{}
+    let version=0,busy=false
+    if(backend){
+      $('create').disabled=true
+      try{
+        const data=await(await fetch('/records')).json()
+        rows=data.rows;version=data.version
+        $('create').disabled=false
+      }catch{$('notice').textContent='Start the local server, then reload.';return}
+    }else try{rows=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(rows))rows=[]}catch{}
     document.title=$('name').textContent=spec.name
     document.documentElement.style.setProperty('--accent',({blue:'#bad4ff',amber:'#ffda93',teal:'#88e8c8',violet:'#d0baff'})[spec.color])
     $('item').textContent=spec.item;$('metric').textContent=spec.metric;$('create').textContent=spec.action
@@ -48,29 +56,41 @@ const Builder=(()=>{
       }
       if(!visible.length)$('list').append(make('p',rows.length?'No matching entries.':'Create your first entry above.'))
     }
-    function update(op,id,data){
-      rows=change(rows,op,id,data)
-      try{localStorage.setItem(key,JSON.stringify(rows))}catch{$('notice').textContent='Session only. Browser storage is disabled.'}
-      draw()
+    async function update(op,id,data){
+      if(busy)return
+      const next=change(rows,op,id,data)
+      if(backend){
+        busy=true;$('create').disabled=true
+        try{
+          const res=await fetch('/records',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({version,rows:next})})
+          if(!res.ok)throw Error(res.status===409?'Changed in another tab. Reload before editing.':'Could not save. Check your entry and retry.')
+          version=(await res.json()).version
+          $('notice').textContent='Saved to your local database.'
+        }catch(e){$('notice').textContent=e.message;return}
+        finally{busy=false;$('create').disabled=false}
+      }
+      rows=next
+      if(!backend)try{localStorage.setItem(key,JSON.stringify(rows))}catch{$('notice').textContent='Session only. Browser storage is disabled.'}
+      draw();return true
     }
-    $('form').onsubmit=e=>{
+    $('form').onsubmit=async e=>{
       e.preventDefault()
       if(!$('title').value.trim())return
       $('filter').selectedIndex=0;$('search').value=''
-      update('add',Date.now(),{label:$('title').value,n:$('amount').valueAsNumber});e.target.reset()
+      if(await update('add',Date.now(),{label:$('title').value,n:$('amount').valueAsNumber}))e.target.reset()
     }
     $('search').oninput=$('filter').onchange=draw
     draw()
   }
-  function compile(raw,id){
+  function compile(raw,id,backend=false){
     const spec=validate(raw)
     if(!/^[a-z0-9-]+$/i.test(id))throw Error('Invalid app ID')
-    const src='('+runtime.toString()+')('+JSON.stringify(spec)+','+transition.toString()+','+JSON.stringify('yk-app-'+id)+')'
-    return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'"><title>Pilot</title>
+    const src='('+runtime.toString()+')('+JSON.stringify(spec)+','+transition.toString()+','+JSON.stringify('yk-app-'+id)+','+!!backend+')'
+    return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';connect-src 'self';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'"><title>Pilot</title>
 <style>*{box-sizing:border-box}body{margin:auto;padding:7vh 5%;max-width:990px;background:#0d1725;color:#f8fbff;font:16px/1.5 system-ui;overflow-wrap:anywhere}h1{font-size:clamp(36px,6vw,68px);line-height:1.06;letter-spacing:-.045em;margin:20px 0}small{color:var(--accent);display:block}form,article,nav{display:flex;gap:12px;flex-wrap:wrap;align-items:end}form,article{background:#172539;padding:20px;border-radius:16px;margin:20px 0}label,article div,nav input{flex:1;min-width:140px}input,button,select{background:#0b1420;color:white;padding:12px;border:1px solid #41516a;border-radius:9px;font:inherit;max-width:100%}label input{width:100%;margin-top:6px}button{cursor:pointer}button:first-of-type{background:var(--accent);color:#0d1725}progress{width:100%;accent-color:var(--accent)}article{align-items:center}</style>
 <small>PERSONAL WORKSPACE</small><h1 id="name"></h1><p id="progress"></p><progress max="1" id="bar"></progress>
 <form id="form"><label><span id="item"></span><input id="title" required maxlength="160"></label><label><span id="metric"></span><input id="amount" type="number" step="0.01" min="0" max="1000000000" required></label><button id="create"></button></form>
-<nav><input id="search" placeholder="Search" aria-label="Search"><select id="filter" aria-label="Filter"><option>All stages</option></select></nav><div id="list"></div><small id="notice">Stored in this browser when available.</small><script>${src.replace(/<\/script/gi,'<\\/script')}<\/script></html>`
+<nav><input id="search" placeholder="Search" aria-label="Search"><select id="filter" aria-label="Filter"><option>All stages</option></select></nav><div id="list"></div><small id="notice">${backend?'Local SQLite storage':'Stored in this browser when available.'}</small><script>${src.replace(/<\/script/gi,'<\\/script')}<\/script></html>`
   }
   function qa(spec,id){
     const html=compile(spec,id)

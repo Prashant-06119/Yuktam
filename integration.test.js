@@ -145,9 +145,9 @@ test('Trusted fixed harness fixture reports a deliberately incorrect case',()=>{
 
 test('All pages, deep links and bundled media resolve without network dependencies',async t=>{
  const {host}=await server(t,{})
- const pages=['/founder',...fs.readdirSync('studio',{recursive:true}).filter(p=>p.endsWith('.html')).map(p=>p==='index.html'?'/':'/'+p.slice(0,-5).replaceAll('\\','/'))]
+ const pages=['/founder',...fs.readdirSync('studio',{recursive:true}).filter(p=>p.endsWith('.html')).map(p=>p==='index.html'?'/studio':p==='home.html'?'/':'/'+p.slice(0,-5).replaceAll('\\','/'))]
  const assets=new Set()
- assert.equal(pages.length,31)
+ assert.equal(pages.length,32)
  for(const path of pages){
    const r=await native(host+path)
    assert.equal(r.status,200,path)

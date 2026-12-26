@@ -39,7 +39,7 @@ async function doctor(){
   console.log('Model routes',providers.join(', ')||(env.MODEL_NAME?'custom endpoint':'disabled'))
   console.log('Tavily',env.TAVILY_API_KEY?'configured':'disabled')
   console.log('Supabase',env.SUPABASE_URL?'configured · apply supabase/schema.sql':'disabled')
-  console.log('Razorpay',env.RAZORPAY_KEY_ID?'test settings present':'disabled')
+  console.log('Razorpay',env.RAZORPAY_KEY_ID?(env.BILLING_MODE==='live'?'LIVE mode':'test settings present'):'disabled')
   console.log('Local Docker lab',!env.PUBLIC_ORIGIN&&env.ENABLE_DOCKER_LAB==='yes'?'enabled':'disabled')
   console.log('Configuration check only. No external services contacted.')
   app.close()

@@ -56,4 +56,25 @@ dialog{width:min(480px,94%);color:inherit;max-height:85vh}dialog::backdrop{backg
 #privacy-link{color:var(--gold)}
 button.primary,#actions .primary{border-radius:28px;background:linear-gradient(125deg,#f9e6bb,#e5bb74 70%,#f6d59d)}
 @media(max-width:400px){.role{gap:10px}.brand{font-size:13px}.role strong{font-size:15px}.panel{padding:16px}.row{flex-wrap:wrap}}
-.history{display:flex;align-items:center;gap:12px}.history>button:first-child{flex:1 1 auto;min-width:0}.history>button:nth-child(2){flex:0 0 auto;white-space:nowrap;overflow-wrap:normal}
+.history{display:flex;align-items:center;gap:12px}.history>button:first-child{flex:1 1 auto;min-width:0}.history>button:nth-child(2){flex:0 0 auto;white-space:nowrap;overflow-wrap:normal}@font-face{font-family:Inter;src:url(/media/362b168da82d69.woff2);font-display:swap}
+@font-face{font-family:Inter;src:url(/media/236c9fe41df720.woff2);font-weight:500 900;font-display:swap}
+body{font-family:Inter,system-ui,sans-serif;background:radial-gradient(ellipse at 70% 15%,#11203a,transparent 46%),#060c17;min-height:100vh}
+.panel,dialog{background:linear-gradient(145deg,#101e32,#0c1729);box-shadow:0 26px 60px #0002}
+#paths{margin:22px 0 6px;padding:5px;display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:14px;background:#060e1e;border:1px solid #283951}
+#paths button{font-weight:500;padding:12px 8px;font-size:14px;border-radius:10px;color:#b7c4d9;border:1px solid transparent}
+#paths span{font-size:11px;padding:3px 6px;background:#ffffff0e;border-radius:5px}
+#paths [aria-pressed=true]{color:#ffe2ae;border-color:#c7a36b59;background:linear-gradient(120deg,#302a24,#282625)}
+#meter{height:5px;width:100%;accent-color:var(--gold);margin-top:15px;display:block}
+#team.large{max-height:530px;overflow-y:auto;scrollbar-color:#52627b transparent}
+.large .role{padding:10px 4px}
+.large .role .glyph{height:36px;width:36px;border-radius:11px}
+.large .role svg{width:19px}
+.large .role .glyph+div strong{font-size:15px}
+.large .role[disabled]{opacity:.87}
+.role.ready:hover,.role.selected{background:#142944}
+#detail p{font-size:16px;line-height:1.6}
+#detail summary{color:var(--gold)}
+#dialogBody button{min-height:36px}
+button:disabled{opacity:.8}
+#start:disabled{opacity:.55}
+@media(max-width:560px){#paths button{font-size:13px;gap:3px;flex-direction:column}#team.large{max-height:none}nav button{min-height:35px}.role strong{font-size:15px}.caption{font-size:13px}}

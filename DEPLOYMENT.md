@@ -13,14 +13,14 @@ Use one long-running Node process with persistent storage. Background work and S
        docker run -d --name yuktam --restart unless-stopped --env-file .env.staging -e PORT=4178 -e DB_PATH=/data/yuktam.sqlite -p 127.0.0.1:4178:4178 -v yuktam-data:/data yuktam:pilot
 
 4. Route HTTPS to 127.0.0.1:4178. Require operator access for the pilot, limit requests at the proxy and enforce vendor spending caps. Keep the webhook path accessible to Razorpay if testing sandbox billing. Never mount a Docker socket. For a managed container host use one replica, PORT supplied by the host and a persistent writable volume at /data for UID 1000. A persistent Node host may also use npm start directly.
-5. Check /health, the studio, Open Founder, two separate test accounts, approval, result restoration, deletion, search, quota fallback and sandbox cancellation. Confirm that private history is unavailable across owners. A successful health endpoint checks HTTP availability only.
+5. Check /health and /ready, the studio, Open Founder, two separate test accounts, approval, result restoration, deletion, search, quota fallback and sandbox cancellation. Confirm that private history is unavailable across owners. A successful health endpoint checks HTTP availability only.
 6. Before updates, stop new jobs and back up the persistent volume and Supabase data. Tag the last known-good image. Roll back by restoring the prior image and compatible backup after review. Do not share one SQLite volume across replicas.
 
-This is a pilot setup. Production needs external service verification, operational monitoring, stronger abuse controls, backup drills, privacy review, a tested billing lifecycle and a security assessment. Changing the private Framer preview or pushing to GitHub requires a separate release decision.
+This is a pilot setup. Production needs external service verification, operational monitoring, stronger abuse controls, backup drills, privacy review, a tested billing lifecycle and a security assessment. Follow [RELEASE.md](RELEASE.md) before accepting customers.
 
 ## Website launch checks
 
-- Confirm commercial rights and required notices for the supplied template, scripts, video, fonts and images. Review /privacy with your actual data retention and contact details. Planned tiers are informational. The checkout only works with test credentials.
+- Confirm commercial rights and required notices for the supplied template, scripts, video, fonts and images. Review /privacy with your actual data retention and contact details. Keep billing disabled or in test mode throughout staging.
 - Run npm run doctor, then npm run check:connections on staging with the final environment. Test a sample brief with two different accounts. Verify email confirmation, sign-out, cross-account isolation and cloud deletion. Configure an external uptime check on /health, alert on errors, disk space and spending, and rotate operator secrets without putting values in logs.
 - Smoke test mobile and desktop navigation, reduced motion, video seeking, TutorLoop, the blueprint and profile sign-in on the intended HTTPS domain. Check /robots.txt and /sitemap.xml there. Local mode opts out of indexing. Keep any staging domain behind access controls.
 - The private visual preview runs static tools only. Deploy the Node app for connected features. Use the extracted folder as the project root and keep .env, databases and backups outside the public site.
