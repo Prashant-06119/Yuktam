@@ -16,6 +16,7 @@ function select(i){
 }
 document.querySelectorAll('.examples button').forEach((b,i)=>b.onclick=()=>select(i))
 byId('inspire').onclick=()=>select((example+1)%ideas.length)
+document.querySelectorAll('[data-idea]').forEach(b=>b.onclick=()=>{select(Number(b.dataset.idea));byId('start-building').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})})
 byId('idea').oninput=e=>e.target.setCustomValidity('')
 byId('composer').onsubmit=e=>{
   e.preventDefault()
@@ -35,7 +36,8 @@ navPanel.addEventListener('click',e=>{if(e.target.closest('a'))navPanel.close()}
 const examples=[
  ['One assignment. One focused session.','Start with students who struggle to finish a single assignment without checking their phones. Test a 25-minute session before adding more features.'],
  ['36 paying students to break even','At ₹149 per month and ₹35 in variable costs, each student contributes ₹114 toward ₹4,000 in monthly fixed costs. These are sample inputs.'],
- ['Planned → Studying → Finished','Create an assignment, enter the minutes spent and move it through three stages. Completed minutes count toward a weekly study goal.']
+ ['Planned → Studying → Finished','Create an assignment, enter the minutes spent and move it through three stages. Completed minutes count toward a weekly study goal.'],
+ ['Share a reviewed pilot','Publish only after approval, invite users to test the study tracker and review feedback before drafting the next improvement.']
 ]
 const steps=document.querySelectorAll('[data-step]')
 function sample(i){
@@ -46,11 +48,6 @@ function sample(i){
 }
 steps.forEach((s,i)=>s.onclick=()=>sample(i))
 sample(0)
-;['CEO & orchestrator','Market researcher','Competitor analyst','Business strategist','Product manager','UI/UX designer','Software developer','QA engineer','Security engineer','DevOps engineer','Marketing specialist','Growth strategist'].forEach((name,i)=>{
-  const row=document.createElement('div'),n=document.createElement('b')
-  n.textContent=String(i+1).padStart(2,'0');row.append(n,name);byId('roles').append(row)
-})
-
 fetch('/api/config').then(r=>r.json()).then(c=>{
   if(c.email){byId('login').textContent='Dashboard';byId('login').href='/dashboard'}
   byId('access').textContent=c.model?(c.cloud?(c.billing?.limit?c.billing.limit+' AI starts / day':'Free beta'):'Connected models'):'Coming soon'
