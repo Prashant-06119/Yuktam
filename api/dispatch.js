@@ -8,6 +8,7 @@ const {generate}=require('../server')
 const {buildVenture,queueVenture}=require('../venture-service')
 const {service:products,snapshot:publicSnapshot}=require('../hosted-products')
 const Venture=require('../venture'),Growth=require('../growth')
+const Studio=require('../studio/js/studio-core'),{refine}=require('../studio-refinement')
 const list=s=>(s||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean)
 const token='founder-v1'
 const cookie='__Host-yk',productCookie='__Host-ykp'
@@ -60,6 +61,7 @@ async function step(r,env,routes,growthMaterial){
       return generate(i,ctx,r,cfg,signal)
     },signal)
   }
+  if(r.studio?.pending){await refine(r,ask,signal);return}
   if(r.growthBuilding){
     const raw=await ask(8,{product:{name:r.venture.name,headline:r.venture.headline,description:r.venture.description,features:r.venture.features},feedback:growthMaterial.map(x=>({rating:x.rating,note:x.note}))})
     r.growthDraft=Growth.validate(raw,r.venture);r.growthBuilding=false;r.growthCursor=Math.max(...growthMaterial.map(x=>Date.parse(x.updated_at)));r.status='complete';return
@@ -96,10 +98,11 @@ async function step(r,env,routes,growthMaterial){
 async function advanceOnce(r,env,routes,patch,loadGrowth){
   if(r.status!=='running'||r.busyUntil>Date.now())return false
   if(r.busyUntil){
+    if(r.studio?.pending){delete r.studio.pending;r.studio.notice='AI refinement interrupted. Previous draft retained.';r.status='complete';delete r.busyUntil;return true}
     r.status='failed';r.error='Interrupted. Check usage before retrying.';delete r.busyUntil
     return true
   }
-  if(r.usage.length>=planner.limit(r)){r.status='failed';r.error='Project call budget reached.';return true}
+  if(r.usage.length>=planner.limit(r)){if(r.studio?.pending){delete r.studio.pending;r.studio.notice='AI budget reached. Previous draft retained.';r.status='complete';return true}r.status='failed';r.error='Project call budget reached.';return true}
   r.busyUntil=Date.now()+175000
   const start=r.usage.length,reserved=Math.min(2*routes.length,planner.limit(r)-start)
   for(let i=0;i<reserved;i++)r.usage.push({role:r.steps.length,provider:'Interrupted',model:'unknown',input:null,output:null,usd:null})
@@ -303,7 +306,7 @@ async function handler(req,res,env){
       if(await rest('rpc/yuktam_start','POST',{p_owner:owner,p_run:run,p_max:cap,p_sandbox:billing.enabled})!==true)fail('Daily AI run limit reached. Resets at midnight UTC.',429)
       return send(run,201)
     }
-    const match=route.match(/^runs\/([\da-f-]+)(?:\/(advance|cancel|approve|build|venture|retry|publication|publish|pause|feedback|offer|growth-apply|growth-discard|growth-undo|growth-stop))?$/)
+    const match=route.match(/^runs\/([\da-f-]+)(?:\/(advance|cancel|approve|build|venture|retry|publication|publish|pause|feedback|offer|growth-apply|growth-discard|growth-undo|growth-stop|studio-save|studio-restore|studio-refine))?$/)
     if(!match||!safeId(match[1]))fail('Unknown route.',404)
     const [,id,action]=match
     const path='yuktam_runs?'+scope+'&id=eq.'+id
@@ -313,6 +316,24 @@ async function handler(req,res,env){
     }
     const r=(await rest(path+'&select=body'))[0]?.body
     if(!r)fail('Project unavailable.',404)
+    if(['studio-save','studio-restore','studio-refine'].includes(action)&&post){
+      if(r.status!=='complete'||!r.venture||!safeId(r.rev))fail('Finish the project before editing its draft.',409)
+      const b=await getBody(req)
+      if(b.rev!==r.rev)fail('Project changed. Reload the studio before saving.',409)
+      try{
+        if(action==='studio-restore')r.studio=Studio.restore(r,b.sequence)
+        else if(action==='studio-save')r.studio=Studio.save(r,b)
+        else{
+          if(!routes.length||r.usage.length>=planner.limit(r))fail('No AI calls remain for this project.',409)
+          if(b.confirm!==true)fail('Confirm the AI refinement request.')
+          const instruction=Studio.plain(b.instruction,750)
+          r.studio={...Studio.draft(r),pending:instruction,notice:'AI refinement queued.'}
+          r.status='running';r.error=''
+        }
+      }catch(e){if(e.publicMessage)throw e;fail('Draft did not pass validation. Check fields, memory and limits.')}
+      if(!await patcher(rest,path,r)())fail('Project changed. Reload the studio before saving.',409)
+      return send(r)
+    }
     if(action==='feedback'&&get)return send({feedback:await hosted.founderFeedback(owner,id)})
     if(action==='publication'&&get)return send({publication:await hosted.status(owner,id)})
     if(action==='publish'&&post){
@@ -341,6 +362,7 @@ async function handler(req,res,env){
     if(!safeId(r.rev))fail('Open the original server to continue this legacy project.',409)
     const patch=patcher(rest,path,r)
     if(action==='cancel'&&['running','review'].includes(r.status)){
+      if(r.studio?.pending){delete r.studio.pending;r.studio.notice='AI refinement cancelled. Previous draft retained.';r.status='complete';delete r.busyUntil;if(!await patch())fail('Project changed.',409);return send(r)}
       r.status='cancelled';delete r.busyUntil
       if(r.plan)r.plan.status='cancelled'
     }else{

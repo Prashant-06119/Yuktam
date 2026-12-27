@@ -262,6 +262,7 @@ function render(){
     v.collections.forEach(c=>card.append(el('strong',c.name),el('p',c.fields.map(f=>f.label).join(' · '))))
     card.append(el('strong','Automated checks'),el('p',r.ventureChecks.join(' · ')),el('strong','Launch experiment'),el('p',v.launch.experiment),el('p',v.launch.metric))
     d.append(card)
+    if(location.protocol!=='file:'&&r.status==='complete')a.append(button('Open Product Studio →',()=>{sessionStorage.setItem('yuktam-studio-entry',JSON.stringify({id:r.id,local:r.mode==='Offline',run:r.mode==='Offline'?r:undefined}));location.href='/product-studio?id='+encodeURIComponent(r.id)},'primary'))
     if(location.protocol!=='file:')a.append(button('Open interactive preview',()=>{sessionStorage.setItem('yuktam-preview',JSON.stringify({spec:v,id:r.id}));location.href='/product-preview'},'primary'))
     a.append(button('Download local product ZIP',()=>download('yuktam-product.zip',Starter.zip(Venture.files(v,r.id,Forge.report(r),r.ventureChecks)),'application/zip'),'primary'))
     if(typeof ProductPack!=='undefined')a.append(button('Download full-stack source ZIP',()=>download('yuktam-fullstack-product.zip',Starter.zip({...ProductPack,'product.json':JSON.stringify(v,null,2),'founder-report.txt':Forge.report(r)}),'application/zip'),'primary'))

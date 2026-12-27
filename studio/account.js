@@ -52,7 +52,9 @@ async function dashboard(){
         const node=document.createElement(tag);node.textContent=value;tile.append(node)
       }
       const link=document.createElement('a');link.className='gold';link.href='/founder#project='+encodeURIComponent(r.id);link.textContent='Open project →'
-      tile.append(document.createElement('br'),link);list.append(tile)
+      tile.append(document.createElement('br'),link)
+      if(r.venture&&r.mode!=='Offline'&&signed&&r.status==='complete'){const studio=document.createElement('a');studio.className='textlink';studio.href='/product-studio?id='+encodeURIComponent(r.id);studio.textContent='Edit product →';studio.style.marginLeft='16px';tile.append(studio)}
+      list.append(tile)
     }
     if(!matches.length)list.innerHTML=term||status?'<p>No matching projects.</p>':signed?'<article class="tile empty"><h2>Start your first project</h2><p>Give Yuktam a problem, an audience and your assumptions.</p><a class="primary" href="/workforce">Create a project →</a></article>':'<article class="tile empty"><h2>Your next startup starts here</h2><p>Sign in to sync your agent runs or create a local offline plan.</p><a class="primary" href="/login">Sign in →</a> <a class="textlink" href="/founder">Offline plan →</a></article>'
   }
