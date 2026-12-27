@@ -14,3 +14,13 @@ test('research bounds and validates response bodies',async()=>{
         await assert.rejects(research(brief,'test-key',signal),/Research response too large/)
     }finally{global.fetch=original}
 })
+test('Nemotron structured mode, fenced JSON and safe provider diagnostics',()=>{
+    const P=require('./providers')
+    assert.deepEqual(P.completionOptions({provider:'NVIDIA',model:'nvidia/nemotron-3.5-lightning-30b-a3b'}),{chat_template_kwargs:{enable_thinking:false}})
+    assert.deepEqual(P.completionOptions({provider:'GROQ',model:'fake'}),{})
+    assert.deepEqual(P.parseCompletion('```json\n{"ok":true}\n```'),{ok:true})
+    assert.throws(()=>P.parseCompletion('prefix {"ok":true}'))
+    assert.match(P.describeFailure(410),/retired/)
+    assert.match(P.describeFailure(429),/quota/)
+    assert.equal(P.describeFailure(200),null)
+})

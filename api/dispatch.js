@@ -109,7 +109,7 @@ async function advanceOnce(r,env,routes,patch,loadGrowth){
     const material=r.growthBuilding?await loadGrowth():null
     if(r.growthBuilding&&material.length<3){r.growthBuilding=false;r.status='complete'}
     else await step(r,env,routes,material)
-  }catch{r.status='failed';r.error='Unable to finish this step. Check model access and JSON support.'}
+  }catch{r.status='failed';r.error=P.describeFailure(r.usage.at(-1)?.httpStatus)||'Unable to finish this step. Check model access and JSON support.'}
   delete r.busyUntil
   if(r.status==='running'&&!r.publishPending&&r.usage.length>=planner.limit(r)){r.status='failed';r.error='Project call budget reached.'}
   return true

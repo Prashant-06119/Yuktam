@@ -26,8 +26,9 @@ async function generate(i,context,run,cfg,signal){
   const response=await fetch(cfg.url,{method:'POST',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(cfg.timeout)]),
     headers:{'Content-Type':'application/json',...(cfg.key?{Authorization:'Bearer '+cfg.key}:{})},
     body:JSON.stringify({model:cfg.model,messages:[{role:'system',content:instruction},{role:'user',content:JSON.stringify(context)}],
-      max_tokens:i===8?1200:i===7?4000:i===6?2200:850,response_format:{type:'json_object'},stream:false})})
-  if(!response.ok){record.httpStatus=response.status;throw Error('Provider HTTP '+response.status+'. Check your server settings or quota.')}
+      max_tokens:i===8?1200:i===7?4000:i===6?2200:850,response_format:{type:'json_object'},stream:false,...P.completionOptions(cfg)})})
+  record.httpStatus=response.status
+  if(!response.ok){throw Error('Provider HTTP '+response.status+'. Check your server settings or quota.')}
   let bytes=0,parts=[]
   for await(const part of response.body){
     bytes+=part.length
@@ -39,7 +40,7 @@ async function generate(i,context,run,cfg,signal){
     record.input=u.prompt_tokens;record.output=u.completion_tokens
     if(cfg.inRate!==null&&cfg.outRate!==null)record.usd=(record.input*cfg.inRate+record.output*cfg.outRate)/1000000
   }
-  return JSON.parse(result.choices?.[0]?.message?.content??'')
+  return P.parseCompletion(result.choices?.[0]?.message?.content)
 }
 const Builder=require('./builder')
 const Venture=require('./venture')

@@ -30,4 +30,21 @@ if(!response.body)throw Error('Empty research response')
   }
   return hits
 }
-module.exports={specs,routes,fallback,research,order}
+function completionOptions(cfg){
+  return cfg.provider==='NVIDIA'&&/^nvidia\/nemotron-3\.5-(?:lightning|super)/i.test(cfg.model)
+    ? {chat_template_kwargs:{enable_thinking:false}} : {}
+}
+function parseCompletion(content){
+  if(typeof content!=='string')throw Error('Missing model output')
+  const fenced=content.trim().match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)
+  return JSON.parse(fenced?fenced[1]:content)
+}
+function describeFailure(status){
+  if(status===410)return 'The configured AI model has been retired. Select an available model and retry.'
+  if(status===401||status===403)return 'AI provider access denied. Check server credentials and model access.'
+  if(status===429)return 'AI provider rate limit or quota reached. Wait or check quota before retrying.'
+  if(status===400||status===422)return 'AI provider rejected the request. Check model and structured output support.'
+  if(status>=500)return 'AI provider temporarily unavailable. Try again later.'
+  return null
+}
+module.exports={specs,routes,fallback,research,order,completionOptions,parseCompletion,describeFailure}
