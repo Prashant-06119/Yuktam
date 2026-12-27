@@ -71,7 +71,7 @@ attribute vec3 destination;
 attribute vec3 seed;
 uniform float progress, time, hover, yaw, pitch, ratio, size, rippleAge, pointScale, reduced;
 uniform vec2 pointer, rippleOrigin;
-varying float lightness, opacity, tone;
+varying mediump float lightness, opacity, tone;
 float smooth5(float x){x=clamp(x,0.,1.);return x*x*x*(10.+x*(-15.+6.*x));}
 void main(){
   float delay=clamp((source.y+1.)*.5,0.,1.)*.27+seed.x*.08;
@@ -95,7 +95,8 @@ void main(){
   // A radial click wave travels across the surface and then decays.
   vec2 delta=point.xy-rippleOrigin;
   float radius=length(delta);
-  float band=exp(-pow((radius-rippleAge*1.85)/.12,2.));
+  float wave=(radius-rippleAge*1.85)/.12;
+  float band=exp(-wave*wave);
   float impulse=band*exp(-rippleAge*1.8)*step(0.,rippleAge)*step(rippleAge,1.5);
   point.xy+=normalize(delta+vec2(.001))*impulse*.16;
   point.z+=impulse*.28;
@@ -111,7 +112,7 @@ void main(){
 `
 const fragment=`
 precision mediump float;
-varying float lightness,opacity,tone;
+varying mediump float lightness,opacity,tone;
 void main(){
   float d=length(gl_PointCoord-.5)*2.;
   float alpha=1.-smoothstep(.69,1.,d);
@@ -146,7 +147,7 @@ function buildGL(canvas){
        gl.uniform2f(u.pointer,...s.pointer);gl.uniform2f(u.rippleOrigin,...s.rippleOrigin);gl.drawArrays(gl.POINTS,0,COUNT)
      }
    }
- }catch(err){return null}
+ }catch(err){console.warn('Yuktam particle WebGL initialization failed; switching to Canvas 2D.',err.message);return null}
 }
 const smooth5=v=>{v=clamp(v);return v*v*v*(10+v*(-15+6*v))}
 function build2D(canvas){
