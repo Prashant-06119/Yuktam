@@ -36,6 +36,7 @@ async function execute(r,{signal,routes,env,factory,checkpoint,single=false}) {
       r.usage.push(record)
       checkpoint()
     },
+    onInvalid(reason){if(record)record.validation=reason},
     onResult(status,usage,cfg){
       record.httpStatus = status
       if(!Number.isSafeInteger(usage?.prompt_tokens)||!Number.isSafeInteger(usage?.completion_tokens))return
@@ -48,13 +49,19 @@ async function execute(r,{signal,routes,env,factory,checkpoint,single=false}) {
   while(r.status==='running' && plan.status==='running'){
     await W.advance(plan, async input=>{
       const result=await ask({...input,context:{audience:r.brief.audience,economics:F.money(r.brief),sources}})
-      return validCitations(result,input.role.id,sources) ? result : null
+      if(!result){if(record&&!record.validation)record.validation='Missing JSON object';return null}
+      try{W.check(input.role,result)}catch{if(record)record.validation='Role field mismatch';return null}
+      if(!validCitations(result,input.role.id,sources)){
+        if(record)record.validation='Missing or unknown source marker'
+        return null
+      }
+      return result
     })
     if(signal.aborted||r.status==='cancelled')return
     r.steps=Object.values(plan.outputs)
     if(r.steps[3])r.steps[3]={...F.money(r.brief),...r.steps[3]}
     r.status=plan.status
-    r.error=plan.error==='Model request failed'?(P.describeFailure(r.usage.at(-1)?.httpStatus)||plan.error):plan.error
+    r.error=plan.error==='Model request failed'?(P.describeFailure(r.usage.at(-1)?.httpStatus)||plan.error):plan.error==='Invalid role output'&&r.usage.at(-1)?.validation?plan.error+': '+r.usage.at(-1).validation:plan.error
     checkpoint()
     if(single)break
   }

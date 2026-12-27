@@ -23,3 +23,12 @@ test('market prompt includes exact source IDs and explicit schema', async () => 
   assert.match(prompt,/"Audience":"concise plain text"/)
   assert.doesNotMatch(prompt,/like \[S1\]/)
 })
+
+test('normalizes exact field case and existing source markers without manufacturing fields',()=>{
+  const {normalizeRole,normalizeCitations}=require('./workforce-model')
+  const role=W.roles[1]
+  const raw={audience:'students',evidence:'S10001 is irrelevant',gaps:'unknown'}
+  assert.deepEqual(W.check(role,normalizeCitations(normalizeRole(role,raw),[{id:'S10001'}])),{Audience:'students',Evidence:'[S10001] is irrelevant',Gaps:'unknown'})
+  assert.equal(normalizeCitations({Evidence:'S9999'},[{id:'S10001'}]).Evidence,'S9999')
+  assert.throws(()=>W.check(role,normalizeRole(role,{...raw,other:'no'})))
+})

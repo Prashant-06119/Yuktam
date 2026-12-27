@@ -1,6 +1,22 @@
 'use strict'
 const P = require('./providers')
 const W = require('./workforce')
+// Only normalize harmless format drift; never invent fields or sources.
+function normalizeRole(role,value) {
+    if(!value||typeof value!=='object'||Array.isArray(value))return value
+    const normalized=Object.create(null)
+    for(const [key,entry] of Object.entries(value)){
+        const field=role.fields.find(f=>f.toLowerCase()===key.trim().toLowerCase())
+        if(!field||Object.hasOwn(normalized,field))return value
+        normalized[field]=entry
+    }
+    return normalized
+}
+function normalizeCitations(value,sources) {
+    if(!value||typeof value!=='object'||Array.isArray(value))return value
+    const ids=new Set(sources.map(s=>s.id))
+    return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,typeof v==='string'?v.replace(/\bS\d+\b/g,(id,offset,str)=>ids.has(id)&&!(str[offset-1]==='['&&str[offset+id.length]===']')?'['+id+']':id):v]))
+}
 function makeAdapter(routes, options = {}) {
     const signal = options.signal || new AbortController().signal
     const request = options.request || fetch
@@ -29,8 +45,8 @@ function makeAdapter(routes, options = {}) {
             }
             const result = JSON.parse(Buffer.concat(chunks).toString('utf8'))
             options.onResult?.(response.status,result.usage,cfg)
-            try { return P.parseCompletion(result.choices?.[0]?.message?.content) } catch { return null }
+            try { return normalizeCitations(normalizeRole(role,P.parseCompletion(result.choices?.[0]?.message?.content)),input.context?.sources||[]) } catch { options.onInvalid?.('Invalid JSON'); return null }
         }, signal)
     }
 }
-module.exports = {makeAdapter}
+module.exports = {makeAdapter,normalizeRole,normalizeCitations}
