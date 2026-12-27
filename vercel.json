@@ -36,117 +36,232 @@
     },
     {
       "source": "/concepts/tutorloop",
-      "destination": "/projects/social-feed",
+      "destination": "/templates",
       "permanent": true
     },
     {
       "source": "/concepts/frameflow",
-      "destination": "/projects/frayme",
+      "destination": "/templates",
       "permanent": true
     },
     {
       "source": "/concepts/retrodesk",
-      "destination": "/projects/nostalgia-computer",
+      "destination": "/templates",
       "permanent": true
     },
     {
       "source": "/concepts/briefboard",
-      "destination": "/projects/canvas",
+      "destination": "/templates",
       "permanent": true
     },
     {
       "source": "/concepts/studypath",
-      "destination": "/projects/minimaze",
+      "destination": "/templates",
       "permanent": true
     },
     {
       "source": "/concepts/sunday-club",
-      "destination": "/projects/sunday-studio",
+      "destination": "/templates",
       "permanent": true
     },
     {
       "source": "/concepts/makerdesk",
-      "destination": "/projects/studio-mallow",
+      "destination": "/templates",
       "permanent": true
     },
     {
       "source": "/concepts/proofkit",
-      "destination": "/projects/folioir",
+      "destination": "/templates",
       "permanent": true
     },
     {
       "source": "/concepts/cupqueue",
-      "destination": "/projects/kopje",
+      "destination": "/templates",
       "permanent": true
     },
     {
       "source": "/concepts/cutlocal",
-      "destination": "/projects/corte",
+      "destination": "/templates",
       "permanent": true
     },
     {
       "source": "/concepts/siteledger",
-      "destination": "/projects/viga",
+      "destination": "/templates",
       "permanent": true
     },
     {
       "source": "/insights/give-your-ai-team-a-useful-brief",
-      "destination": "/journal/why-your-logo-doesn%E2%80%99t-need-to-explain-everything",
+      "destination": "/how-it-works",
       "permanent": true
     },
     {
       "source": "/insights/what-belongs-in-a-first-release",
-      "destination": "/journal/our-favourite-framer-tricks-for-small-business-sites",
+      "destination": "/how-it-works",
       "permanent": true
     },
     {
       "source": "/insights/test-demand-before-writing-code",
-      "destination": "/journal/packaging-people-keep-on-the-shelf",
+      "destination": "/how-it-works",
       "permanent": true
     },
     {
       "source": "/insights/how-ai-agents-share-a-product-brief",
-      "destination": "/journal/what-a-brand-sprint-actually-looks-like",
+      "destination": "/how-it-works",
       "permanent": true
     },
     {
       "source": "/insights/a-simple-test-for-a-startup-name",
-      "destination": "/journal/naming-your-business-without-losing-your-mind",
+      "destination": "/how-it-works",
       "permanent": true
     },
     {
       "source": "/insights/launch-with-one-audience",
-      "destination": "/journal/the-case-for-a-slower-launch",
+      "destination": "/how-it-works",
       "permanent": true
     },
     {
       "source": "/insights/design-a-clear-first-screen",
-      "destination": "/journal/how-many-colours-does-a-brand-really-need",
+      "destination": "/how-it-works",
       "permanent": true
     },
     {
       "source": "/insights/write-a-homepage-for-one-decision",
-      "destination": "/journal/what-to-put-on-your-homepage",
+      "destination": "/how-it-works",
       "permanent": true
     },
     {
       "source": "/insights/research-the-hidden-competitor",
-      "destination": "/journal/your-about-page-is-not-about-you",
+      "destination": "/how-it-works",
       "permanent": true
     },
     {
       "source": "/insights/design-the-first-useful-minute",
-      "destination": "/journal/what-a-good-unboxing-feels-like",
+      "destination": "/how-it-works",
       "permanent": true
     },
     {
       "source": "/insights/pick-a-pricing-hypothesis",
-      "destination": "/journal/lovely-packaging-on-a-small-budget",
+      "destination": "/how-it-works",
       "permanent": true
     },
     {
       "source": "/insights/review-an-ai-built-prototype",
-      "destination": "/journal/how-to-give-feedback-your-designer-can-use",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/projects/viga",
+      "destination": "/templates",
+      "permanent": true
+    },
+    {
+      "source": "/projects/kopje",
+      "destination": "/templates",
+      "permanent": true
+    },
+    {
+      "source": "/projects/studio-mallow",
+      "destination": "/templates",
+      "permanent": true
+    },
+    {
+      "source": "/projects/social-feed",
+      "destination": "/templates",
+      "permanent": true
+    },
+    {
+      "source": "/projects/minimaze",
+      "destination": "/templates",
+      "permanent": true
+    },
+    {
+      "source": "/projects/canvas",
+      "destination": "/templates",
+      "permanent": true
+    },
+    {
+      "source": "/projects/folioir",
+      "destination": "/templates",
+      "permanent": true
+    },
+    {
+      "source": "/projects/nostalgia-computer",
+      "destination": "/templates",
+      "permanent": true
+    },
+    {
+      "source": "/projects/corte",
+      "destination": "/templates",
+      "permanent": true
+    },
+    {
+      "source": "/projects/sunday-studio",
+      "destination": "/templates",
+      "permanent": true
+    },
+    {
+      "source": "/projects/frayme",
+      "destination": "/templates",
+      "permanent": true
+    },
+    {
+      "source": "/journal/how-many-colours-does-a-brand-really-need",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/journal/naming-your-business-without-losing-your-mind",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/journal/what-a-brand-sprint-actually-looks-like",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/journal/lovely-packaging-on-a-small-budget",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/journal/what-to-put-on-your-homepage",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/journal/packaging-people-keep-on-the-shelf",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/journal/why-your-logo-doesn’t-need-to-explain-everything",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/journal/how-to-give-feedback-your-designer-can-use",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/journal/the-case-for-a-slower-launch",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/journal/what-a-good-unboxing-feels-like",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/journal/our-favourite-framer-tricks-for-small-business-sites",
+      "destination": "/how-it-works",
+      "permanent": true
+    },
+    {
+      "source": "/journal/your-about-page-is-not-about-you",
+      "destination": "/how-it-works",
       "permanent": true
     }
   ],

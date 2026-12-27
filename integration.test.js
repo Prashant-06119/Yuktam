@@ -24,7 +24,7 @@ async function server(t,e,askFactory){
 }
 test('3D entry links to workspace, scripts parse, no env files served',async t=>{
  const {host}=await server(t,{})
- assert.match(await(await native(host)).text(),/href="\/founder"/)
+ assert.match(await(await native(host)).text(),/href="\/workforce"/)
  assert.match(await(await native(host+'/founder')).text(),/builder.js/)
  for(const p of ['/.env','/server.js','/founder.sqlite','/supabase/schema.sql'])assert.notEqual((await native(host+p)).status,200)
  for(const p of ['studio/script.js','builder.js','ui.js','engine.js'])new Script(fs.readFileSync(p,'utf8'))
@@ -145,9 +145,9 @@ test('Trusted fixed harness fixture reports a deliberately incorrect case',()=>{
 
 test('All pages, deep links and bundled media resolve without network dependencies',async t=>{
  const {host}=await server(t,{})
- const pages=['/founder',...fs.readdirSync('studio',{recursive:true}).filter(p=>p.endsWith('.html')).map(p=>p==='index.html'?'/studio':p==='home.html'?'/':'/'+p.slice(0,-5).replaceAll('\\','/'))]
+ const pages=['/founder','/workforce',...fs.readdirSync('studio',{recursive:true}).filter(p=>p.endsWith('.html')&&!/^(projects|journal)[\\/]/.test(p)&&p!=='workforce.html').map(p=>p==='index.html'?'/studio':p==='home.html'?'/':'/'+p.slice(0,-5).replaceAll('\\','/'))]
  const assets=new Set()
- assert.equal(pages.length,37)
+ assert.equal(pages.length,21)
  for(const path of pages){
    const r=await native(host+path)
    assert.equal(r.status,200,path)
@@ -193,7 +193,7 @@ test('Public assets use CSP, compression and cache validation, workspace is excl
  assert.equal((await native(host+'/studio/style.css',{headers:{'if-none-match':r.headers.get('etag')}})).status,304)
  assert.equal((await native(host+'/api/config',{headers:{origin:'https://other.example'}})).status,403)
  const map=await(await native(host+'/sitemap.xml')).text()
- assert.equal(map.match(/<loc>/g).length,29)
+ assert.equal(map.match(/<loc>/g).length,12)
  assert.ok(!map.includes('/founder'))
  assert.ok(!map.includes('/workforce'))
  assert.match(await(await native(host+'/robots.txt')).text(),/Disallow: \//)

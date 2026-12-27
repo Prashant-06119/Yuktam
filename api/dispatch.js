@@ -1,6 +1,6 @@
 'use strict'
 // A request completes at most one role. PostgreSQL owns the durable state.
-const {randomUUID,createHmac,timingSafeEqual}=require('node:crypto')
+const {randomUUID,randomBytes,createHash,createHmac,timingSafeEqual}=require('node:crypto')
 const {request,fail,safeId,supabase}=require('../cloud')
 const F=require('../engine'), P=require('../providers'), W=require('../workforce')
 const planner=require('../planner'), B=require('../builder')
@@ -31,7 +31,7 @@ function settings(env){
   const rest=(path,method='GET',data)=>request(root+'/rest/v1/'+path,method,{
     apikey:key,...(key?.startsWith('eyJ')?{Authorization:'Bearer '+key}:{}),Prefer:'return=representation'
   },data)
-  const auth=(action,access,body)=>request(root+'/auth/v1/'+action,action==='user'?'GET':'POST',
+  const auth=(action,access,body)=>request(root+'/auth/v1/'+action,['user','settings'].includes(action)?'GET':'POST',
     {apikey:env.SUPABASE_PUBLISHABLE_KEY,...(access?{Authorization:'Bearer '+access}:{})},body)
   const allow=list(env.BETA_EMAILS)
   const permitted=email=>!allow.length||allow.includes(email.toLowerCase())
@@ -148,7 +148,8 @@ async function handler(req,res,env){
     if(get&&route==='health')return send({ok:true,service:'Yuktam',version:'0.7.0'})
     if(!get&&!post&&req.method!=='DELETE')fail('Method refused.',405)
     const origin='https://'+req.headers.host
-    if(req.headers.origin&&req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site')fail('Origin refused.',403)
+    const oauthCallback=get&&route==='auth/google/callback'
+    if(!oauthCallback&&(req.headers.origin&&req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site'))fail('Origin refused.',403)
     if(!get&&!['billing/webhook','worker'].includes(route)&&(req.headers.origin!==origin||req.headers['x-founder']!==token))fail('Reload and retry.',403)
     const {routes,rest,auth,cloud,cap,permitted}=settings(env)
     const billing=require('../sandbox-billing')(env,rest)
@@ -201,6 +202,39 @@ async function handler(req,res,env){
     }
     const access=req.headers.cookie?.split(/;\s*/).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)
     const setSession=(value,seconds)=>res.setHeader('Set-Cookie',cookie+'='+value+'; Max-Age='+seconds+'; Path=/; HttpOnly; Secure; SameSite=Strict')
+    // Google OAuth uses Supabase PKCE. No provider credential or session token enters browser JS.
+    const oauthOrigin=env.GOOGLE_OAUTH_ORIGIN||env.PUBLIC_ORIGIN||'https://yuktam-zeta.vercel.app'
+    const oauthHere=cloud&&/^https:\/\/[a-zA-Z0-9.-]+$/.test(oauthOrigin)&&origin===oauthOrigin
+    const verifierCookie='__Host-yk-pkce'
+    const pkceCookie=(v,age)=>verifierCookie+'='+v+'; Max-Age='+age+'; Path=/; HttpOnly; Secure; SameSite=Lax'
+    const googleEnabled=async()=>oauthHere&&(await auth('settings').catch(()=>null))?.external?.google===true
+    const redirectLogin=success=>{
+      res.setHeader('Location',success?'/dashboard':'/login?auth=google_error')
+      res.setHeader('Referrer-Policy','no-referrer')
+      res.statusCode=303;res.end('');return
+    }
+    if(get&&route==='auth/google/status')return send({enabled:!!await googleEnabled()})
+    if(post&&route==='auth/google/start'){
+      if(!await googleEnabled())fail('Google sign-in is not configured. Use email sign-in.',503)
+      const verifier=randomBytes(48).toString('base64url')
+      const challenge=createHash('sha256').update(verifier).digest('base64url')
+      const authorize=new URL(env.SUPABASE_URL.replace(/\/$/,'')+'/auth/v1/authorize')
+      authorize.search=new URLSearchParams({provider:'google',redirect_to:oauthOrigin+'/api/auth/google/callback',code_challenge:challenge,code_challenge_method:'s256'}).toString()
+      res.setHeader('Set-Cookie',pkceCookie(verifier,600))
+      return send({url:authorize.href})
+    }
+    if(oauthCallback){
+      res.setHeader('Set-Cookie',pkceCookie('',0))
+      const verifier=getCookie(verifierCookie)
+      const code=url.searchParams.get('code')||req.query?.code
+      if(!oauthHere||!verifier||!/^[A-Za-z0-9_-]{64}$/.test(verifier)||typeof code!=='string'||!code||code.length>2048)return redirectLogin(false)
+      try{
+        const result=await auth('token?grant_type=pkce',null,{auth_code:code,code_verifier:verifier})
+        if(!safeId(result.user?.id)||typeof result.user.email!=='string'||!permitted(result.user.email)||typeof result.access_token!=='string'||!/^[A-Za-z0-9._~-]+$/.test(result.access_token))return redirectLogin(false)
+        res.setHeader('Set-Cookie',[pkceCookie('',0),cookie+'='+result.access_token+'; Max-Age='+Math.min(3600,Math.max(1,Number(result.expires_in)||3600))+'; Path=/; HttpOnly; Secure; SameSite=Strict'])
+        return redirectLogin(true)
+      }catch{return redirectLogin(false)}
+    }
     if(post&&route.startsWith('auth/')){
       if(!cloud)fail('Account access unavailable.',503)
       if(route==='auth/logout'){

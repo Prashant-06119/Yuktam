@@ -24,7 +24,7 @@ byId('composer').onsubmit=e=>{
   try{
     const audience=ideas.find(a=>a[0]===idea)?.[1]||''
     sessionStorage.setItem('yk.brief',JSON.stringify({idea,audience}))
-    location.assign('/founder')
+    location.assign('/workforce')
   }catch{byId('notice').textContent='Browser storage is unavailable. Copy your idea and select Open workspace.'}
 }
 const menu=byId('menu')
@@ -50,13 +50,13 @@ sample(0)
   const row=document.createElement('div'),n=document.createElement('b')
   n.textContent=String(i+1).padStart(2,'0');row.append(n,name);byId('roles').append(row)
 })
-if(['#blueprint','#work','#quote','#services','#/projects','#/journal'].includes(location.hash))location.replace('/studio'+location.hash)
+
 fetch('/api/config').then(r=>r.json()).then(c=>{
   if(c.email){byId('login').textContent='Dashboard';byId('login').href='/dashboard'}
-  byId('access').textContent=c.model?(c.cloud?'3 AI runs per day':'Connected models'):'Coming soon'
+  byId('access').textContent=c.model?(c.cloud?(c.billing?.limit?c.billing.limit+' AI starts / day':'Free beta'):'Connected models'):'Coming soon'
   byId('plan').textContent=!c.model?'The AI team is currently unavailable. Try the free planning tools and export a working prototype.':(c.cloud?'Sign in for a daily allowance. ':'Model usage is billed by your provider. ')+'Choose 5 or 12 roles, review the scope and save projects.'+(c.search?' Add a web search for source links.':'')
-  if(c.monthlyPrice){
-    byId('access').textContent='₹'+(c.monthlyPrice/100).toFixed(2)+' / month'
+  if(c.billing?.live&&c.billing.price){
+    byId('access').textContent='₹'+(c.billing.price/100).toFixed(2)+' / month'
     byId('plan').textContent='Start with 3 AI runs a day. Upgrade through My account for 30 daily runs, billed monthly for up to 12 cycles. Cancel from your account.'
   }
 }).catch(()=>{})

@@ -46,6 +46,7 @@ const specialists=[
 const roster=r=>(r?!!r.plan:full)?specialists:Forge.roles
 function selectPath(v){
   full=v
+  if(full&&config.model&&(!config.cloud||config.email))useModel=true
   mode();team()
 }
 $('fast').onclick=()=>selectPath(false)
@@ -402,6 +403,10 @@ function orbit(){
   still.onchange=start;window.addEventListener('resize',start);start()
 }
 function account(){
+  if(!config.email&&config.serverless&&config.cloud){
+    try{sessionStorage.setItem('yk.brief',JSON.stringify({idea:$('idea').value,audience:$('audience').value}));sessionStorage.setItem('yk.next',full?'/workforce':'/founder')}catch{}
+    location.assign('/login');return
+  }
   if(!config.email){
     const mail=el('input'),password=el('input')
     mail.type='email';mail.placeholder='Email';mail.autocomplete='email'
@@ -456,6 +461,7 @@ function account(){
 $('account').onclick=()=>invoke(async()=>{config=await api('config');mode();account()})
 function connect(c){
   config=c
+  if(full&&config.model&&(!config.cloud||config.email))useModel=true
   if(config.cloud){
     storage='yuktam-founder-v1'+(config.profile?'-'+config.profile:config.serverless?'':'-guest')
     cache=[]
@@ -466,13 +472,15 @@ function connect(c){
 mode();team();orbit()
 if(location.protocol==='file:'){
   document.querySelector('.brand').href='#'
+  document.body.classList.add('offline-preview')
   $('privacy-link').hidden=true
 }else if(document.documentElement.dataset.preview==='offline'){
+  document.body.classList.add('offline-preview')
   $('privacy').textContent='Private preview · Offline tools. Run the server package for connected AI.'
 }
 else api('config').then(c=>{
   connect(c)
-  if(location.hash==='#signin'&&c.cloud&&!c.email)account()
+  if((location.hash==='#signin'&&c.cloud&&!c.email)||location.hash==='#account')account()
   if(location.hash==='#example')$('example').click()
   const id=location.hash.match(/^#project=([0-9a-f-]{36})$/i)?.[1]
   if(id)invoke(async()=>{

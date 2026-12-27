@@ -82,3 +82,6 @@ button:disabled{opacity:.8}
 .product-result{margin:20px 0;padding:20px;border:1px solid #edcf9350;border-radius:14px;background:linear-gradient(130deg,#edcf9310,transparent)}
 .product-result small{color:#edcf93;font-size:.7rem;letter-spacing:.12em}
 .product-result h3{margin:.5rem 0;font-size:1.6rem}
+
+/* Connected workspace navigation, matching the public SaaS site. */
+.workspace-nav{display:flex;align-items:center;gap:6px;margin-left:18px}.workspace-nav a{padding:8px 11px;border-radius:7px;color:#b6c5d8;text-decoration:none;font:500 13px/1.4 Inter,system-ui}.workspace-nav a:hover,.workspace-nav a.current{background:#20324a;color:#edcf93}.offline-preview .workspace-nav{display:none}@media(max-width:1050px){.workspace-nav{margin-left:5px;gap:0}.workspace-nav a{padding:7px}.workspace-nav a:nth-child(3),.workspace-nav a:nth-child(4){display:none}}@media(max-width:700px){.workspace-nav{display:none}}

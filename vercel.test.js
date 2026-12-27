@@ -121,9 +121,9 @@ test('Vercel builds public pages and excludes backend code, keys and databases',
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
   require('./build-web')(dir,'https://app.test')
   const files=fs.readdirSync(dir,{recursive:true})
-  for(const name of ['index','studio','workforce','login','signup','dashboard','founder','product-preview','app'])assert.ok(files.includes(name+'.html'))
+  for(const name of ['index','studio','workforce','login','signup','dashboard','settings','founder','product-preview','app','agents','how-it-works','templates','pricing','integrations','terms'])assert.ok(files.includes(name+'.html'))
   for(const file of files)assert.doesNotMatch(file,/\.env|\.sqlite|\.sql$|server\.js|cloud\.js|dispatch\.js|\.test\.js$/)
-  assert.doesNotMatch(fs.readFileSync(path.join(dir,'sitemap.xml'),'utf8'),/dashboard|signup|login|founder/)
+  assert.doesNotMatch(fs.readFileSync(path.join(dir,'sitemap.xml'),'utf8'),/dashboard|settings|signup|login|founder/)
   for(const r of require('./vercel.json').redirects)assert.ok(fs.existsSync(path.join(dir,decodeURI(r.destination)+'.html')))
 })
 test('Vercel guest mode hides credentials and fails closed on cross-origin writes',async()=>{
@@ -339,4 +339,53 @@ test('Explicit scope approval enables atomic auto-publication and opt-in growth 
   assert.equal((await call(base+'/growth-apply',{confirm:true},cookie,cfg)).data.venture.headline,'Improved headline')
   assert.equal((await call(base+'/growth-undo',{confirm:true},cookie,cfg)).data.venture.headline,old)
   assert.equal((await tick()).data.processed,false)
+})
+
+test('Google sign-in uses a secure PKCE cookie, exact callback origin and allowlisted account',async t=>{
+  const prev=global.fetch;t.after(()=>{global.fetch=prev})
+  const settings={...env,GOOGLE_OAUTH_ORIGIN:'https://app.test'}
+  const {createHash}=require('node:crypto');let enabled=false,exchange=0,allowed=true,expectedVerifier
+  global.fetch=async(url,o)=>{
+    const u=new URL(url)
+    if(u.pathname==='/auth/v1/settings')return Response.json({external:{google:enabled}})
+    if(u.pathname==='/auth/v1/token'&&u.searchParams.get('grant_type')==='pkce'){
+      exchange++;assert.deepEqual(JSON.parse(o.body),{auth_code:'test-code',code_verifier:expectedVerifier})
+      return Response.json({user:{id:ids[0],email:allowed?'founder@example.org':'blocked@example.org'},access_token:'test-access',expires_in:3600})
+    }
+    throw Error('Unexpected request '+u.pathname)
+  }
+  assert.deepEqual((await call('auth/google/status',null,'',settings)).data,{enabled:false})
+  assert.equal((await call('auth/google/start',{},'',settings)).status,503)
+  enabled=true
+  assert.deepEqual((await call('auth/google/status',null,'',settings)).data,{enabled:true})
+  assert.equal((await call('auth/google/start',{},'',settings,'https://wrong.test')).status,403)
+  assert.deepEqual((await call('auth/google/status',null,'',{...settings,GOOGLE_OAUTH_ORIGIN:'https://other.test'})).data,{enabled:false})
+  const started=await call('auth/google/start',{},'',settings)
+  assert.equal(started.status,200)
+  const u=new URL(started.data.url)
+  assert.equal(u.origin,'https://test.supabase.co')
+  assert.equal(u.searchParams.get('redirect_to'),'https://app.test/api/auth/google/callback')
+  assert.equal(u.searchParams.get('provider'),'google')
+  assert.equal(u.searchParams.get('code_challenge_method'),'s256')
+  assert.match(started.headers['Set-Cookie'],/Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax/)
+  const pkce=started.headers['Set-Cookie'].split(';')[0]
+  expectedVerifier=pkce.split('=')[1]
+  assert.equal(u.searchParams.get('code_challenge'),createHash('sha256').update(expectedVerifier).digest('base64url'))
+  assert.ok(!JSON.stringify(started.data).includes(expectedVerifier))
+  async function callback(cookie,host='app.test'){
+    const headers={}
+    const res={setHeader:(k,v)=>{headers[k]=v},end:()=>{}}
+    await handler({url:'/api/dispatch?route=auth/google/callback&code=test-code',method:'GET',headers:{host,cookie,'sec-fetch-site':'cross-site'}},res,settings)
+    return {status:res.statusCode,headers}
+  }
+  assert.equal((await callback('')).headers.Location,'/login?auth=google_error')
+  assert.equal((await callback(pkce,'wrong.test')).headers.Location,'/login?auth=google_error')
+  assert.equal(exchange,0)
+  let result=await callback(pkce)
+  assert.equal(result.status,303);assert.equal(result.headers.Location,'/dashboard')
+  assert.match(result.headers['Set-Cookie'][0],/Max-Age=0/)
+  assert.match(result.headers['Set-Cookie'][1],/__Host-yk=test-access.*HttpOnly; Secure; SameSite=Strict/)
+  allowed=false;result=await callback(pkce)
+  assert.equal(result.headers.Location,'/login?auth=google_error')
+  assert.equal(exchange,2)
 })

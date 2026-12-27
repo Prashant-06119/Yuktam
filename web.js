@@ -19,14 +19,14 @@ function website(origin){
  }
  for(const file of fs.readdirSync(root,{recursive:true})){
    const f=file.split(path.sep).join('/')
-   if(f==='workforce-ui.js'||f==='workforce.html')continue
+   if(f==='workforce-ui.js'||f==='workforce.html'||/^(projects|journal)\//.test(f))continue
    if(f.endsWith('.html'))register(f==='home.html'?'/':f==='index.html'?'/studio':'/'+f.slice(0,-5),path.join(root,file))
    else if(/^(media|js)\//.test(f))register('/'+f,path.join(root,file))
    else if(/\.(css|js)$/.test(f))register('/studio/'+f,path.join(root,file))
  }
  for(const item of ['ui.js','starter.js','venture.js','product-export.js','builder.js','engine.js','style.css','index.html'])register(item==='index.html'?'/founder':'/'+item,path.join(__dirname,item))
  files.set('/workforce',files.get('/founder'))
- const paths=[...files].filter(([p,d])=>d.type==='text/html'&&p!=='/founder'&&p!=='/workforce'&&!['/studio','/login','/signup','/dashboard','/product-preview','/app'].includes(p)).map(([p])=>p)
+ const paths=[...files].filter(([p,d])=>d.type==='text/html'&&p!=='/founder'&&p!=='/workforce'&&!['/studio','/login','/signup','/dashboard','/settings','/product-preview','/app'].includes(p)).map(([p])=>p)
  const extra={
    '/robots.txt':['text/plain',origin?'User-agent: *\nDisallow: /api/\nDisallow: /founder\nDisallow: /workforce\nSitemap: '+origin+'/sitemap.xml':'User-agent: *\nDisallow: /'],
    '/sitemap.xml':['application/xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+paths.map(p=>'<url><loc>'+(origin||'http://127.0.0.1:4178')+encodeURI(p)+'</loc></url>').join('')+'</urlset>']
