@@ -6,8 +6,8 @@ const F=require('../engine'), P=require('../providers'), W=require('../workforce
 const planner=require('../planner'), B=require('../builder')
 const {generate}=require('../server')
 const {buildVenture,queueVenture}=require('../venture-service')
-const products=require('../hosted-products').service
-const Venture=require('../venture')
+const {service:products,snapshot:publicSnapshot}=require('../hosted-products')
+const Venture=require('../venture'),Growth=require('../growth')
 const list=s=>(s||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean)
 const token='founder-v1'
 const cookie='__Host-yk',productCookie='__Host-ykp'
@@ -52,7 +52,7 @@ async function getBody(req,max=36000){
   if(!data||typeof data!=='object'||Array.isArray(data))fail('Invalid request.')
   return data
 }
-async function step(r,env,routes){
+async function step(r,env,routes,growthMaterial){
   const signal=AbortSignal.timeout(120000)
   async function ask(i,ctx){
     return P.fallback(P.order(routes,i,env),async cfg=>{
@@ -60,7 +60,15 @@ async function step(r,env,routes){
       return generate(i,ctx,r,cfg,signal)
     },signal)
   }
-  if(r.ventureBuilding){await buildVenture(r,ask,signal);return}
+  if(r.growthBuilding){
+    const raw=await ask(8,{product:{name:r.venture.name,headline:r.venture.headline,description:r.venture.description,features:r.venture.features},feedback:growthMaterial.map(x=>({rating:x.rating,note:x.note}))})
+    r.growthDraft=Growth.validate(raw,r.venture);r.growthBuilding=false;r.growthCursor=Math.max(...growthMaterial.map(x=>Date.parse(x.updated_at)));r.status='complete';return
+  }
+  if(r.ventureBuilding){
+    await buildVenture(r,ask,signal)
+    if(r.status==='complete'&&r.autoPublish===true&&r.plan?.approved===true){r.publishPending=true;r.status='running'}
+    return
+  }
   if(r.building){
     const spec=await ask(5,{idea:r.brief.idea,audience:r.brief.audience,feature:r.steps[r.plan?4:1]})
     const validated=B.validate(spec)
@@ -85,7 +93,7 @@ async function step(r,env,routes){
   })
 }
 // Both the live client and the durable scheduler use the same compare-and-swap lease.
-async function advanceOnce(r,env,routes,patch){
+async function advanceOnce(r,env,routes,patch,loadGrowth){
   if(r.status!=='running'||r.busyUntil>Date.now())return false
   if(r.busyUntil){
     r.status='failed';r.error='Interrupted. Check usage before retrying.';delete r.busyUntil
@@ -97,9 +105,13 @@ async function advanceOnce(r,env,routes,patch){
   for(let i=0;i<reserved;i++)r.usage.push({role:r.steps.length,provider:'Interrupted',model:'unknown',input:null,output:null,usd:null})
   if(!await patch())return false
   r.usage.length=start
-  try{await step(r,env,routes)}catch{r.status='failed';r.error='Unable to finish this step. Check model access and JSON support.'}
+  try{
+    const material=r.growthBuilding?await loadGrowth():null
+    if(r.growthBuilding&&material.length<3){r.growthBuilding=false;r.status='complete'}
+    else await step(r,env,routes,material)
+  }catch{r.status='failed';r.error='Unable to finish this step. Check model access and JSON support.'}
   delete r.busyUntil
-  if(r.status==='running'&&r.usage.length>=planner.limit(r)){r.status='failed';r.error='Project call budget reached.'}
+  if(r.status==='running'&&!r.publishPending&&r.usage.length>=planner.limit(r)){r.status='failed';r.error='Project call budget reached.'}
   return true
 }
 function patcher(rest,path,r){
@@ -108,12 +120,21 @@ function patcher(rest,path,r){
     return (await rest(path+'&body->>rev=eq.'+previous+'&select=id','PATCH',{body:r})).length===1
   }
 }
+async function finishPublication(rest,owner,r){
+  return rest('rpc/yuktam_auto_publish','POST',{p_owner:owner,p_run:r.id,p_old:r.rev,p_new:randomUUID(),p_id:randomUUID(),p_spec:publicSnapshot(r.venture)})
+}
 async function runWorker(rest,routes,env,expected){
-  if(!routes.length)return {processed:false}
   const job=(await rest('rpc/yuktam_next_work','POST',{}))[0]
   if(!job||!safeId(job.owner)||!safeId(job.id)||!safeId(job.body?.rev)||job.body.background!==true||job.id!==expected.id||job.body.rev!==expected.rev)return {processed:false}
   const r=job.body,path='yuktam_runs?owner=eq.'+job.owner+'&id=eq.'+job.id,patch=patcher(rest,path,r)
-  if(!await advanceOnce(r,env,routes,patch))return {processed:false}
+  if(r.publishPending===true)return {processed:!!await finishPublication(rest,job.owner,r)}
+  if(r.status==='complete'&&r.growthAuto===true&&routes.length){
+    const material=await products(rest).growthMaterial(job.owner,r.id,r.growthCursor||0)
+    if(material.length<3||r.growthDraft||r.usage.length>=34||(r.growthCycles||0)>=2)return {processed:false}
+    r.growthCycles=(r.growthCycles||0)+1;r.growthBuilding=true;r.status='running'
+    return {processed:await patch()}
+  }
+  if(!routes.length||!await advanceOnce(r,env,routes,patch,()=>products(rest).growthMaterial(job.owner,r.id,r.growthCursor||0)))return {processed:false}
   return {processed:await patch()}
 }
 async function handler(req,res,env){
@@ -124,7 +145,7 @@ async function handler(req,res,env){
     const url=new URL(req.url,'https://local.invalid')
     const route=String(req.query?.route||url.searchParams.get('route')||url.pathname.replace(/^\/api\//,'')).replace(/^\//,'')
     const get=req.method==='GET',post=req.method==='POST'
-    if(get&&route==='health')return send({ok:true,service:'Yuktam',version:'0.6.0'})
+    if(get&&route==='health')return send({ok:true,service:'Yuktam',version:'0.7.0'})
     if(!get&&!post&&req.method!=='DELETE')fail('Method refused.',405)
     const origin='https://'+req.headers.host
     if(req.headers.origin&&req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site')fail('Origin refused.',403)
@@ -208,7 +229,7 @@ async function handler(req,res,env){
       let used=0,available=cloud&&routes.length>0
       if(owner)try{used=(await rest('yuktam_daily?'+scope+'&day=eq.'+day()+'&select=used'))[0]?.used||0}catch{available=false}
       return send({token,cloud,serverless:true,admin,profile:owner,email:user?.email,model:available?'Role router':null,
-        provider:available?routes.map(p=>p.provider).join(' / '):'',background:available&&workerEnabled(env),hosted:cloud,search:available&&!!env.TAVILY_API_KEY,lab:false,
+        provider:available?routes.map(p=>p.provider).join(' / '):'',background:available&&workerEnabled(env),autolaunch:available,hosted:cloud,search:available&&!!env.TAVILY_API_KEY,lab:false,
         billing:owner?await billing.account(owner,used):null})
     }
     if(!owner)fail('Please sign in.',401)
@@ -244,11 +265,11 @@ async function handler(req,res,env){
       let run
       try{run=F.create(b,'Cloud AI')}catch{fail('Check the brief, audience and costs.')}
       if(b.workforce===true)planner.attach(run)
-      Object.assign(run,{ventureAuto:b.ventureAuto===true&&!!run.plan,background:b.background===true&&workerEnabled(env),search:!!env.TAVILY_API_KEY&&b.search===true,rev:randomUUID(),sync:'synced'})
+      Object.assign(run,{ventureAuto:b.ventureAuto===true&&!!run.plan,autoPublish:b.autoPublish===true&&b.ventureAuto===true&&!!run.plan,growthAuto:b.growthAuto===true&&b.background===true&&workerEnabled(env)&&!!run.plan,background:b.background===true&&workerEnabled(env),search:!!env.TAVILY_API_KEY&&b.search===true,rev:randomUUID(),sync:'synced'})
       if(await rest('rpc/yuktam_start','POST',{p_owner:owner,p_run:run,p_max:cap,p_sandbox:billing.enabled})!==true)fail('Daily AI run limit reached. Resets at midnight UTC.',429)
       return send(run,201)
     }
-    const match=route.match(/^runs\/([\da-f-]+)(?:\/(advance|cancel|approve|build|venture|retry|publication|publish|pause|feedback))?$/)
+    const match=route.match(/^runs\/([\da-f-]+)(?:\/(advance|cancel|approve|build|venture|retry|publication|publish|pause|feedback|offer|growth-apply|growth-discard|growth-undo|growth-stop))?$/)
     if(!match||!safeId(match[1]))fail('Unknown route.',404)
     const [,id,action]=match
     const path='yuktam_runs?'+scope+'&id=eq.'+id
@@ -264,6 +285,22 @@ async function handler(req,res,env){
       if((await getBody(req)).confirm!==true)fail('Confirm publishing the reviewed product.',400)
       return send({publication:await hosted.publish(owner,r)})
     }
+    if(action==='offer'&&post){const b=await getBody(req,2048);if(b.confirm!==true)fail('Confirm the payment link.');return send({publication:await hosted.offer(owner,id,b)})}
+    if(['growth-apply','growth-undo'].includes(action)&&post){
+      if((await getBody(req,1024)).confirm!==true)fail('Confirm the copy change.')
+      const undo=action==='growth-undo'
+      if(!undo&&!r.growthDraft)fail('No improvement draft.',409)
+      if(!undo)Venture.validate({...r.venture,headline:r.growthDraft.headline,description:r.growthDraft.description})
+      const updated=await rest('rpc/yuktam_growth_copy','POST',{p_owner:owner,p_run:id,p_old:r.rev,p_new:randomUUID(),p_draft:undo?{}:{headline:r.growthDraft.headline,description:r.growthDraft.description},p_undo:undo})
+      if(!updated)fail('No compatible copy update or rollback available.',409)
+      return send(updated)
+    }
+    if(['growth-discard','growth-stop'].includes(action)&&post){
+      if(r.status!=='complete')fail('Wait until the current step finishes or cancel the run.',409)
+      if(action==='growth-discard')delete r.growthDraft;else r.growthAuto=false
+      if(!await patcher(rest,path,r)())fail('Project changed. Refresh.',409)
+      return send(r)
+    }
     if(action==='pause'&&post)return send({publication:await hosted.pause(owner,id)})
     if(get)return send(r)
     if(!post||!action)fail('Invalid action.',405)
@@ -273,17 +310,24 @@ async function handler(req,res,env){
       r.status='cancelled';delete r.busyUntil
       if(r.plan)r.plan.status='cancelled'
     }else{
+      if(action==='advance'&&r.status==='running'&&r.publishPending===true){
+        const input=await getBody(req)
+        if(input.rev!==r.rev)return send(r)
+        const finished=await finishPublication(rest,owner,r)
+        return send(finished||(await rest(path+'&select=body'))[0]?.body||r)
+      }
       if(!routes.length)fail('AI is unavailable.',503)
       if(action!=='advance'&&r.usage.length>=planner.limit(r)&&!r.busyUntil)fail('Project budget reached.',409)
       if(action==='advance'&&r.status==='running'){
         const input=await getBody(req)
         if(input.rev!==r.rev||r.busyUntil>Date.now())return send(r)
-        if(!await advanceOnce(r,env,routes,patch)){
+        if(!await advanceOnce(r,env,routes,patch,()=>hosted.growthMaterial(owner,r.id,r.growthCursor||0))){
           const latest=(await rest(path+'&select=body'))[0]?.body
           if(latest)return send(latest)
           fail('Project unavailable.',404)
         }
       }else if(action==='approve'&&r.status==='review'){
+        if(r.autoPublish===true||r.growthAuto===true){const input=await getBody(req,1024);if(input.publishApproved!==true)r.autoPublish=false;if(input.growthApproved!==true)r.growthAuto=false}
         if(r.plan)W.approve(r.plan)
         r.status='running'
       }else if(action==='venture'&&r.status==='complete'&&!r.venture){

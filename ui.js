@@ -55,6 +55,8 @@ function mode(){
   $('full').setAttribute('aria-pressed',String(full))
 
   $('webLabel').hidden=!(useModel&&config.search)
+  $('autoPublishLabel').hidden=!(full&&useModel&&config.autolaunch)
+  $('growthAutoLabel').hidden=!(full&&useModel&&config.background)
   $('backgroundLabel').hidden=!(full&&useModel&&config.background)
   $('account').hidden=!config.cloud
   $('account').textContent=config.email?'My account':'Sign in'
@@ -163,6 +165,13 @@ async function releaseProduct(r){
     const nodes=[el('p','Publish only after reviewing the product name, claims, features and field labels. Your private founder notes and launch strategy remain hidden. Customers use shared Yuktam sign-in and receive separate cloud workspaces.','warn')]
     if(p){
       nodes.push(el('strong',p.active?'Live hosted pilot':'Publishing paused'),el('p',(p.workspaces||0)+' customer workspaces with saved data · '+(p.active7d||0)+' updated in the last 7 days. These are activity counts, not sales.'))
+      const offerBox=el('div'),label=el('input'),linkInput=el('input'),l=el('label','Price or offer label'),u=el('label','External payment link')
+      label.value=p.offer?.label||'';label.maxLength=80;label.placeholder='₹499 / month';linkInput.type='url';linkInput.value=p.offer?.link||'';linkInput.placeholder='https://buy.stripe.com/…';l.append(label);u.append(linkInput)
+      offerBox.append(el('strong','Optional customer checkout'),el('p','Use your own verified Stripe or Razorpay payment link. The payment provider handles checkout. This does not verify payment or restrict workspace access.'),l,u,
+        button('Save checkout link',async()=>{if(confirm('Show this payment link on your public product?'))view((await api(endpoint+'offer','POST',{confirm:true,label:label.value,link:linkInput.value})).publication)},'outline'))
+      if(p.offer)offerBox.append(button('Remove checkout link',async()=>view((await api(endpoint+'offer','POST',{confirm:true,remove:true})).publication),'outline'))
+      nodes.push(offerBox)
+      if(p.canRollback)nodes.push(button('Roll back last copy update',async()=>{if(confirm('Restore the previous headline and description? Customer data is unaffected.')){show(await api(endpoint+'growth-undo','POST',{confirm:true}));dialog.close()}},'outline'))
       nodes.push(button('Review customer feedback',async()=>{
         const {feedback}=await api(endpoint+'feedback')
         const box=el('div')
@@ -198,7 +207,7 @@ function render(){
   d.replaceChildren();a.replaceChildren()
   if(r.researchStatus)d.append(el('p',r.researchStatus,'warn'))
   if(r.status==='running'&&config.serverless)d.append(el('p',r.background&&config.background?'Background processing enabled for the next 24 hours. You can leave this tab; the team pauses for your approval.':'Keep this tab open to continue. Reopen a saved project to resume the next role.','warn'))
-  if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.ventureBuilding?'Building your product and running quality checks…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+roster(r)[r.steps.length]?.[0]+'…':'Preparing research…'))
+  if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.growthBuilding?'Analyzing consenting customer feedback…':r.publishPending?'Publishing the checked product…':r.ventureBuilding?'Building your product and running quality checks…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+roster(r)[r.steps.length]?.[0]+'…':'Preparing research…'))
   if(r.steps.length){
     d.append(el('h3',roster(r)[selected][0]))
     for(const [k,v] of Object.entries(r.steps[selected]))d.append(el('strong',k),el('p',v))
@@ -215,9 +224,26 @@ function render(){
   }
   if(r.status==='review'){
     d.append(el('p',r.plan?'Review product scope and evidence. Approve to run the seven remaining specialists and build your web MVP automatically.': 'Check the four outputs under Agent team. Approve to draft a landing page. Nothing will be published.','warn'))
-    a.append(button(r.plan?'Approve & continue →':'Approve & draft page →',()=>resume('approve'),'primary'))
+    if(r.autoPublish)d.append(el('p','Automatic publishing was requested. Confirm to authorize a public customer-accessible pilot after compiler checks. No payments or outreach will occur.','warn'))
+    if(r.growthAuto)d.append(el('p','Growth automation waits for three newer AI-consenting customer responses. Up to two draft iterations within 30 days and the original model budget. Changes require review.','warn'))
+    a.append(button(r.autoPublish?'Approve scope & auto-publish →':r.plan?'Approve & continue →':'Approve & draft page →',()=>resume('approve',r.autoPublish||r.growthAuto?{publishApproved:!!r.autoPublish,growthApproved:!!r.growthAuto}:undefined),'primary'))
+    if(r.autoPublish||r.growthAuto)a.append(button('Approve scope only',()=>resume('approve',{publishApproved:false,growthApproved:false}),'outline'))
   }
   if(['running','review'].includes(r.status)&&!local&&!r.saving)a.append(button('Cancel run',()=>resume('cancel')))
+  if(r.autoPublication==='live'&&r.publicationId){const link=el('a','Open automatically published app ↗','source');link.href='/app?id='+r.publicationId;link.target='_blank';link.rel='noopener noreferrer';d.append(link)}
+  if(r.autoPublication==='slot-limit')d.append(el('p','Build completed. Automatic publishing could not reserve a hosting slot.','warn'))
+  if(r.growthAuto&&r.status==='complete')d.append(el('p','Growth automation enabled · '+(r.growthCycles||0)+' / 2 rounds. Waits for three new AI-consenting responses.','warn'))
+  if(r.growthAuto&&r.status==='complete')a.append(button('Stop future growth rounds',()=>resume('growth-stop'),'outline'))
+  const growthDraft=r.growthDraft||r.lastGrowthDraft
+  if(growthDraft){
+    const section=el('section',null,'product-result');section.append(el('h3',r.growthDraft?'Growth agent · improvement draft':'Last growth experiment'))
+    for(const [key,value] of Object.entries(growthDraft))section.append(el('strong',key),el('p',value))
+    d.append(section)
+    if(r.growthDraft&&r.status==='complete'){
+      a.append(button('Apply reviewed landing copy',async()=>{if(confirm('Publish only the new headline and description? Existing records remain unchanged.'))await resume('growth-apply',{confirm:true})},'primary'))
+      a.append(button('Discard growth draft',()=>resume('growth-discard'),'outline'))
+    }
+  }
   if(r.error)d.append(el('p',r.error,'warn'))
   if(['cancelled','failed'].includes(r.status)&&r.usage.length<(r.plan?36:12))a.append(button('Retry this step',()=>resume('retry'),'primary'))
   if(r.status==='complete'&&r.steps.length>0)a.append(button('Download landing page',()=>download('pilot-page.html',landing(r),'text/html'),'primary'))
@@ -236,9 +262,10 @@ function render(){
     card.append(el('strong','Automated checks'),el('p',r.ventureChecks.join(' · ')),el('strong','Launch experiment'),el('p',v.launch.experiment),el('p',v.launch.metric))
     d.append(card)
     if(location.protocol!=='file:')a.append(button('Open interactive preview',()=>{sessionStorage.setItem('yuktam-preview',JSON.stringify({spec:v,id:r.id}));location.href='/product-preview'},'primary'))
-    a.append(button('Download complete product ZIP',()=>download('yuktam-product.zip',Starter.zip(Venture.files(v,r.id,Forge.report(r),r.ventureChecks)),'application/zip'),'primary'))
+    a.append(button('Download local product ZIP',()=>download('yuktam-product.zip',Starter.zip(Venture.files(v,r.id,Forge.report(r),r.ventureChecks)),'application/zip'),'primary'))
+    if(typeof ProductPack!=='undefined')a.append(button('Download full-stack source ZIP',()=>download('yuktam-fullstack-product.zip',Starter.zip({...ProductPack,'product.json':JSON.stringify(v,null,2),'founder-report.txt':Forge.report(r)}),'application/zip'),'primary'))
     a.append(button('Download working website',()=>download('index.html',Venture.compile(v,r.id),'text/html'),'outline'))
-    d.append(el('p','The ZIP remains a portable single-user local app. Publish the reviewed product separately for customer accounts and cloud storage. Live payments and external outreach are not included.','warn'))
+    d.append(el('p','The local ZIP runs in your browser. The full-stack ZIP includes a Node server, login and private SQLite storage. Publish on Yuktam for managed cloud hosting. Payments and external outreach require separate setup.','warn'))
     if(config.serverless&&config.profile&&config.hosted&&r.status==='complete'){
       if(!local)a.append(button('Publish / manage live product',()=>releaseProduct(r),'primary'))
       else a.append(button('Save template to account & publish',async()=>{
@@ -306,10 +333,10 @@ async function localRun(r){
   try{while(r.status==='running')await Forge.advance(r)}catch(e){r.status='failed';r.error=e.message}
   cache=[r,...cache.filter(x=>x.id!==r.id)].slice(0,30);write();selected=Math.max(0,r.steps.length-1);show(r)
 }
-async function resume(action){
+async function resume(action,body){
   const r=current
   if(r.mode==='Offline')return localRun(r)
-  const updated=await api('runs/'+r.id+'/'+action,'POST')
+  const updated=await api('runs/'+r.id+'/'+action,'POST',body)
   if(current?.id===r.id)show(updated)
 }
 form.onsubmit=e=>{
@@ -319,7 +346,7 @@ form.onsubmit=e=>{
     const b=read()
     $('start').disabled=true
     try{
-      if(useModel)show(await api('runs','POST',{...b,workforce:full,ventureAuto:full,background:!!(full&&config.background&&$('background').checked),search:config.search&&$('web').checked}))
+      if(useModel)show(await api('runs','POST',{...b,workforce:full,ventureAuto:full,autoPublish:!!(full&&config.autolaunch&&$('autoPublish').checked),growthAuto:!!(full&&config.background&&$('background').checked&&$('growthAuto').checked),background:!!(full&&config.background&&$('background').checked),search:config.search&&$('web').checked}))
       else await localRun(Forge.create(b))
       $('results').scrollIntoView({block:'nearest'})
     }finally{$('start').disabled=false}

@@ -33,8 +33,25 @@ function fixture(t){
       return Response.json(true)
     }
     if(u.pathname.endsWith('/yuktam_next_work')){
-      const r=[...store.values()].find(x=>x.body.background&&x.body.status==='running'&&!(x.body.busyUntil>Date.now()))
+      const r=[...store.values()].find(x=>x.body.background&&(x.body.status==='running'&&!(x.body.busyUntil>Date.now())||x.body.status==='complete'&&x.body.growthAuto&&!x.body.growthDraft&&(x.body.growthCycles||0)<2&&[...feedback.entries()].filter(([k,v])=>k.startsWith([...apps.values()].find(a=>a.run_id===x.body.id)?.id+'/')&&v.ai_consent&&Date.parse(v.updated_at)>(x.body.growthCursor||0)).length>=3))
       return Response.json(r?[{owner:r.owner,id:r.body.id,body:r.body}]:[])
+    }
+    if(u.pathname.endsWith('/yuktam_auto_publish')){
+      const r=store.get(b.p_run)
+      if(!r||r.owner!==b.p_owner||r.body.rev!==b.p_old||!r.body.publishPending||!r.body.autoPublish||!r.body.plan.approved||r.body.status!=='running')return Response.json(null)
+      apps.set(b.p_id,{id:b.p_id,owner:b.p_owner,run_id:b.p_run,spec:b.p_spec,active:true,created_at:new Date().toISOString()})
+      Object.assign(r.body,{status:'complete',publishPending:false,rev:b.p_new,autoPublication:'live',publicationId:b.p_id})
+      return Response.json(r.body)
+    }
+    if(u.pathname.endsWith('/yuktam_growth_copy')){
+      const r=store.get(b.p_run),p=[...apps.values()].find(x=>x.run_id===b.p_run&&x.owner===b.p_owner)
+      if(!r||!p||r.body.rev!==b.p_old)return Response.json(null)
+      const copy=b.p_undo?p.previous_copy:b.p_draft
+      if(!copy)return Response.json(null)
+      p.previous_copy=b.p_undo?null:{headline:p.spec.headline,description:p.spec.description}
+      Object.assign(p.spec,copy);Object.assign(r.body.venture,copy);r.body.rev=b.p_new
+      if(!b.p_undo){r.body.lastGrowthDraft=r.body.growthDraft;delete r.body.growthDraft}
+      return Response.json(r.body)
     }
     if(u.pathname.endsWith('/yuktam_publish')){
       const existing=[...apps.values()].find(x=>x.owner===b.p_owner&&x.run_id===b.p_run)
@@ -59,14 +76,14 @@ function fixture(t){
       workspaces.set(key,{rev:b.p_new,records:b.p_records})
       return Response.json(true)
     }
-    if(u.pathname.endsWith('/yuktam_share_feedback')){
+    if(u.pathname.endsWith('/yuktam_share_feedback_v2')){
       if(!apps.get(b.p_app)?.active)return Response.json(false)
-      feedback.set(b.p_app+'/'+b.p_user,{rating:b.p_rating,note:b.p_note,updated_at:new Date().toISOString()})
+      feedback.set(b.p_app+'/'+b.p_user,{rating:b.p_rating,note:b.p_note,ai_consent:b.p_ai,updated_at:new Date().toISOString()})
       return Response.json(true)
     }
     if(u.pathname.endsWith('/yuktam_product_feedback')){
       const prefix=q.get('app_id')?.slice(3)+'/'
-      return Response.json([...feedback.entries()].filter(([k])=>k.startsWith(prefix)&&(!q.has('user_id')||k===prefix+q.get('user_id').slice(3))).map(([,v])=>v))
+      return Response.json([...feedback.entries()].filter(([k])=>k.startsWith(prefix)&&(!q.has('user_id')||k===prefix+q.get('user_id').slice(3))).map(([,v])=>v).filter(v=>!q.has('ai_consent')||v.ai_consent&&Date.parse(v.updated_at)>Date.parse(q.get('updated_at').slice(3))))
     }
     if(u.pathname.endsWith('/yuktam_product_metrics')){
       const count=[...workspaces.keys()].filter(k=>k.startsWith(b.p_app+'/')).length
@@ -92,11 +109,12 @@ function fixture(t){
       const role=roles.find(x=>prompt.startsWith('You are YUKTAM: '+x.name+'.'))
       const i=F.roles.findIndex(x=>prompt.startsWith('You are YUKTAM’s '+x[0]+'.'))
       const fields=role?.fields||F.fields[i]
-      const out=prompt.startsWith('Generate a realistic')?require('./venture').sample({brief}):fields?Object.fromEntries(fields.map(x=>[x,'Fixture'])):require('./builder').sample({brief})
+      const out=prompt.startsWith('You are the Yuktam growth specialist')?{headline:'Improved headline',description:'Clearer existing product description',insight:'Feedback suggests clearer onboarding.',email:'Draft invitation',social:'Draft social copy',experiment:'Test with willing customers.'}:prompt.startsWith('Generate a realistic')?require('./venture').sample({brief}):fields?Object.fromEntries(fields.map(x=>[x,'Fixture'])):require('./builder').sample({brief})
       return Response.json({choices:[{message:{content:JSON.stringify(out)}}]})
     }
     throw Error('Unexpected network request')
   }
+  return {store,apps,feedback,workspaces}
 }
 test('Vercel builds public pages and excludes backend code, keys and databases',t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'yuktam-site-'))
@@ -292,4 +310,33 @@ test('Background worker advances opted-in projects without a browser and stops a
   latest=(await call('runs/'+run.id,null,cookie,cfg)).data
   assert.equal(latest.status,'complete');assert.ok(latest.venture)
   assert.equal(latest.usage.length,13);assert.equal((await tick()).data.processed,false)
+})
+
+test('Explicit scope approval enables atomic auto-publication and opt-in growth draft, copy apply and rollback',async t=>{
+  const state=fixture(t),cfg={...env,WORKER_SECRET:'a'.repeat(64)},cookie='__Host-yk=access'
+  const run=(await call('runs',{...brief,workforce:true,ventureAuto:true,background:true,autoPublish:true,growthAuto:true},cookie,cfg)).data
+  const base='runs/'+run.id
+  const get=async()=>(await call(base,null,cookie,cfg)).data
+  const tick=async()=>{const r=await get(),b={id:r.id,rev:r.rev,expires:Math.floor(Date.now()/1000)+120};return call('worker',b,'',cfg,'','POST',createHmac('sha256',cfg.WORKER_SECRET).update(b.id+':'+b.rev+':'+b.expires).digest('hex'))}
+  for(let i=0;i<5;i++)assert.equal((await tick()).data.processed,true)
+  assert.equal((await get()).status,'review');assert.equal(state.apps.size,0)
+  assert.equal((await tick()).data.processed,false)
+  await call(base+'/approve',{publishApproved:true,growthApproved:true},cookie,cfg)
+  for(let i=0;i<8;i++)assert.equal((await tick()).data.processed,true)
+  assert.equal((await get()).publishPending,true);assert.equal(state.apps.size,0)
+  assert.equal((await tick()).data.processed,true)
+  let r=await get();assert.equal(r.autoPublication,'live');assert.equal(r.status,'complete')
+  const product=r.publicationId,old=r.venture.headline
+  assert.equal((await call(base+'/offer',{confirm:true,label:'₹499',link:'https://evil.test/checkout'},cookie,cfg)).status,400)
+  assert.equal((await call(base+'/offer',{confirm:true,label:'₹499',link:'https://buy.stripe.com/test_example'},cookie,cfg)).status,200)
+  assert.match((await call('apps/'+product,null,'',cfg)).data.offer.link,/buy.stripe.com/)
+  for(let i=0;i<3;i++)state.feedback.set(product+'/fixture'+i,{rating:4,note:'Better onboarding',updated_at:new Date().toISOString(),ai_consent:i!==2})
+  assert.equal((await tick()).data.processed,false)
+  state.feedback.get(product+'/fixture2').ai_consent=true
+  assert.equal((await tick()).data.processed,true);assert.equal((await get()).growthBuilding,true)
+  assert.equal((await tick()).data.processed,true);r=await get();assert.equal(r.growthDraft.headline,'Improved headline')
+  assert.equal(state.apps.get(product).spec.headline,old)
+  assert.equal((await call(base+'/growth-apply',{confirm:true},cookie,cfg)).data.venture.headline,'Improved headline')
+  assert.equal((await call(base+'/growth-undo',{confirm:true},cookie,cfg)).data.venture.headline,old)
+  assert.equal((await tick()).data.processed,false)
 })

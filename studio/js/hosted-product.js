@@ -1,6 +1,7 @@
 'use strict'
 ;(async()=>{
-  const id=new URLSearchParams(location.search).get('id')
+  const standalone=document.documentElement.dataset.standalone==='true'
+  const id=standalone?'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa':new URLSearchParams(location.search).get('id')
   if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))throw Error('Open the complete product link shared by its founder.')
   const base='/api/apps/'+id
   async function request(path='',body){
@@ -17,7 +18,7 @@
     const title=node('h2','Access your private workspace'),form=node('form'),email=node('input'),password=node('input')
     message=node('p');message.setAttribute('role','status')
     email.type='email';email.required=true;email.autocomplete='email';email.maxLength=254
-    password.type='password';password.required=true;password.minLength=8;password.maxLength=200;password.autocomplete='current-password'
+    password.type='password';password.required=true;password.minLength=standalone?10:8;password.maxLength=200;password.autocomplete='current-password'
     const elabel=node('label','Email address'),plabel=node('label','Password');elabel.append(email);plabel.append(password)
     const submit=node('button','Sign in');submit.type='submit';submit.className='primary'
     const create=node('button','Create account');create.type='button'
@@ -37,30 +38,32 @@
       }catch(e){message.textContent=e.message}
       finally{submit.disabled=false;create.disabled=false;password.value=''}
     }
-    form.append(elabel,plabel,node('p','Shared Yuktam sign-in. Each product keeps separate private records.'),message,submit,create,cancel)
+    form.append(elabel,plabel,node('p',standalone?'Independent product account. Email is an unverified login identifier.':'Shared Yuktam sign-in. Each product keeps separate private records.'),message,submit,create,cancel)
     section.append(title,form)
     document.querySelector('main').prepend(section);mode()
   }
   function feedbackForm(){
     const section=node('section'),title=node('h2','Help improve this pilot'),form=node('form')
-    const rating=node('select'),note=node('input'),consent=node('input'),submit=node('button','Share feedback'),status=node('p')
+    const rating=node('select'),note=node('input'),consent=node('input'),ai=node('input'),submit=node('button','Share feedback'),status=node('p')
     const rl=node('label','How useful was this?'),nl=node('label','What should improve? (optional)'),cl=node('label','Share this rating and note with the product founder.')
     for(let i=1;i<=5;i++){const option=node('option',i+' / 5');option.value=String(i);rating.append(option)}
     rating.value='4';note.maxLength=400;note.placeholder='Avoid personal or sensitive details';consent.type='checkbox';consent.required=true;consent.style.width='auto';cl.append(consent);rl.append(rating);nl.append(note)
+    const aiLabel=node('label','Also allow this feedback to be analyzed by the founder’s configured AI providers for product improvements (optional).')
+    ai.type='checkbox';ai.style.width='auto';aiLabel.append(ai)
     submit.type='submit';submit.className='primary';status.setAttribute('role','status')
     form.onsubmit=async e=>{
       e.preventDefault();submit.disabled=true
-      try{await request('/feedback',{rating:Number(rating.value),note:note.value,consent:consent.checked});status.textContent='Feedback shared. Submitting again replaces your previous feedback.'}
+      try{await request('/feedback',{rating:Number(rating.value),note:note.value,consent:consent.checked,aiConsent:ai.checked});status.textContent='Feedback shared. Submitting again replaces your previous feedback.'}
       catch(e){status.textContent=e.message}
       finally{submit.disabled=false}
     }
-    form.append(rl,nl,cl,node('p','Optional. Only the rating and note are shown to the founder.'),submit,status)
+    form.append(rl,nl,cl,aiLabel,node('p','Optional. Only the rating and note are shown to the founder.'),submit,status)
     section.append(title,form);document.getElementById('workspace').append(section)
   }
   function error(text){
     section.hidden=false;document.getElementById('home').hidden=true;message.textContent=text;section.scrollIntoView()
   }
-  const hosted={
+  const hosted={standalone,
     attach(){attach();feedbackForm()},error,
     async load(){
       try{return await request('/records')}catch(e){if(e.status===401){error('Sign in or create a free pilot account.');return null}throw e}
@@ -70,4 +73,13 @@
   }
   document.querySelector('link[rel=stylesheet]')?.remove()
   Venture.mount(product.spec,product.id,hosted)
+  if(product.offer){
+    const box=node('section'),heading=node('h2',product.offer.label),link=node('a','Continue to external checkout ↗')
+    // Never inject untrusted URLs, even if an administrator modified the database.
+    try{const u=new URL(product.offer.link);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&!u.search&&['buy.stripe.com','rzp.io','rzp.in'].includes(u.hostname)){
+      link.href=u.href;link.target='_blank';link.rel='noopener noreferrer';link.className='primary';link.style.color='var(--accent)'
+      box.append(heading,node('p','Checkout is managed by the product founder and payment provider. Workspace access is not tied to payment.'),link)
+      document.getElementById('home').append(box)
+    }}catch{}
+  }
 })().catch(e=>{const status=document.getElementById('app-status');if(status)status.textContent=e.message||'Product unavailable.'})

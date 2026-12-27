@@ -4,7 +4,7 @@ function routes(env){return specs.filter(([n])=>env[n+'_MODEL']&&(n==='OLLAMA'||
 async function fallback(list,call,signal){let last;for(const p of list){if(signal?.aborted)throw Error('Cancelled.');try{return await call(p)}catch(e){last=e;if(signal?.aborted)throw e}}throw last||Error('No model configured.')}
 function rate(x){return x?.trim()&&Number.isFinite(+x)&&+x>=0?+x:null}
 function order(routes,i,env){
-  const role=['RESEARCH','PRODUCT','PRICING','LAUNCH','COPY','DEVELOPER','DEVELOPER','DEVELOPER'][i]
+  const role=['RESEARCH','PRODUCT','PRICING','LAUNCH','COPY','DEVELOPER','DEVELOPER','DEVELOPER','LAUNCH'][i]
   const prefs=(env['ROUTE_'+role]||'').toUpperCase().split(',').map(s=>s.trim())
   const pos=p=>prefs.includes(p.provider)?prefs.indexOf(p.provider):100
   return [...routes].sort((a,b)=>pos(a)-pos(b))

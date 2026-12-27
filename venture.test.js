@@ -47,3 +47,12 @@ test('Invalid product never becomes a finished artifact',async()=>{
   assert.equal(run.venture,undefined)
   assert.equal(run.ventureBuilding,true)
 })
+
+test('Declared automations are checked, apply atomically and never fire on unchanged status',()=>{
+  const spec=V.validate({...V.sample(r),automations:[{source:0,field:3,equals:'Completed',target:1,values:[{copy:0},{copy:2},{value:'Ready'}]}]})
+  assert.match(V.qa(spec,'test').join(' '),/Automation|automation/)
+  const first=V.applyChange(spec,[[],[]],0,'add','session',['Physics',45,'2026-12-27','Completed'],()=> 'revision')
+  assert.equal(first[1][0].values[0],'Physics')
+  assert.equal(V.applyChange(spec,first,0,'edit','session',['Physics',60,'2026-12-27','Completed'],()=> 'second')[1].length,1)
+  assert.throws(()=>V.validate({...spec,automations:[{source:0,field:3,equals:'Completed',target:1,values:[{copy:1},{copy:2},{value:'Ready'}]}]}))
+})

@@ -24,6 +24,7 @@ function build(dir,origin=''){
     else if(/^[\w-]+\.(js|css)$/.test(f))put('studio/'+f,fs.readFileSync('studio/'+f))
   }
   for(const f of ['ui.js','engine.js','builder.js','starter.js','venture.js','style.css'])put(f,fs.readFileSync(f))
+  put('product-export.js',require('./product-pack')())
   for(const url of ['/founder','/workforce'])page(url,'index.html',false)
   put('robots.txt',origin?'User-agent: *\nDisallow: /api/\nDisallow: /founder\nDisallow: /workforce\nDisallow: /dashboard\nSitemap: '+origin+'/sitemap.xml':'User-agent: *\nDisallow: /')
   put('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+(origin?links.map(p=>'<url><loc>'+origin+p+'</loc></url>').join(''):'')+'</urlset>')
