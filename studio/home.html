@@ -9,17 +9,19 @@
 <a class="skip" href="#idea">Skip to your idea</a>
 <header class="site-header"><nav aria-label="Main navigation">
 <a class="logo" href="/" aria-label="Yuktam home"><span class="logomark">Y</span>YUKTAM<span class="logo-ai">AI</span></a>
-<div class="links" id="links"><a href="/how-it-works">How it works</a><a href="/agents">AI team</a><a href="/templates">Templates</a><a href="/pricing">Pricing</a></div>
-<div class="right"><a id="login" href="/login">Sign in</a><a class="primary nav-cta" href="/signup">Start building <span>↗</span></a><button id="menu" type="button" aria-label="Toggle navigation" aria-controls="links" aria-expanded="false">☰</button></div>
+<div class="right"><a id="login" href="/login">Sign in</a><a class="primary nav-cta" href="/signup">Start building <span>↗</span></a><button id="menu" type="button" aria-label="Open navigation" aria-controls="links" aria-expanded="false">Menu <span aria-hidden="true">⠿</span></button></div>
 </nav></header>
+<dialog id="links" class="menu-panel" aria-label="Site navigation"><div class="menu-top"><a class="logo" href="/" aria-label="Yuktam home">YUKTAM<span class="logo-ai">AI</span></a><button id="close-menu" class="outline" type="button">Close ×</button></div>
+<div class="menu-main"><a href="/how-it-works">How it works <span>↗</span></a><a href="/agents">AI team <span>↗</span></a><a href="/templates">Templates <span>↗</span></a><a href="/pricing">Pricing <span>↗</span></a><a href="/dashboard">Your workspace <span>↗</span></a></div><div class="menu-foot"><a href="/integrations">Integrations</a><a href="/about">About</a><a href="/contact">Support</a></div></dialog>
 <main>
 <section id="hero">
-<canvas aria-hidden="true"></canvas>
-<div class="hero-content">
-<div class="hero-copy">
-<a class="pill" href="/agents"><span class="status-dot"></span> 12 specialized AI agents</a>
-<h1>One idea.<br><em>One AI startup team.</em></h1>
-<p class="lead">Go from a business idea to a working web MVP. Research the market, validate your strategy and build a pilot with a team of AI specialists.</p>
+<div class="hero-title"><a class="pill" href="/agents"><span class="status-dot"></span>12 specialized AI agents</a>
+<h1><span>You bring the idea.</span><br>We bring the<br class="hero-break"> <em>entire team.</em></h1></div>
+<div id="stage"><canvas id="sculpture" tabindex="0" aria-label="Interactive metallic Yuktam sculpture. Drag or use arrow keys to rotate."></canvas><div class="stage-controls"><button id="pause-motion" type="button" aria-label="Pause sculpture rotation">Ⅱ</button><span>Drag to rotate</span></div></div>
+<div class="hero-bottom"><p class="lead">An AI-powered workforce to help research, validate, design and build your next startup. One shared brief. One coordinated team.</p><a class="scroll-cue" href="#start-building" aria-label="Explore the startup builder">↓</a><div class="hero-actions"><a class="primary" href="#start-building">Start with your idea <span>↗</span></a><a class="outline" href="/how-it-works">Explore workflow <span>↗</span></a></div></div>
+</section>
+<section class="block start-block" id="start-building"><div class="section-heading"><div><div class="eyebrow">FOUNDER WORKSPACE</div><h2>Build something<br><em>worth building.</em></h2></div><p>Turn a business idea into a working web MVP. Tell your AI team what you want to build.</p></div>
+<div class="start-grid"><div class="start-copy">
 <form id="composer">
 <label for="idea">What do you want to build?</label>
 <textarea id="idea" maxlength="750" rows="3" placeholder="A client portal for freelancers that helps them track projects and approvals…" required minlength="10"></textarea>
@@ -27,8 +29,7 @@
 </form>
 <div class="examples"><span>Try:</span><button type="button">Study planner</button><button type="button">Client portal</button><button type="button">Booking tool</button></div>
 <p id="notice" role="status">Start free. Review the plan before you build.</p>
-</div>
-<div class="hero-visual">
+</div><div class="hero-visual">
 <div class="product-frame">
 <div class="frame-top"><span class="window-dots"><i></i><i></i><i></i></span><span>Yuktam / Founder workspace</span><span class="demo-label">Example</span></div>
 <div class="frame-layout">
@@ -43,10 +44,9 @@
 </div>
 </div></div>
 <div class="visual-caption"><span><i class="status-dot"></i> Idea → research → build → publish</span><a href="/how-it-works">Explore workflow ↗</a></div>
-</div></div>
-</section>
+</div></div></section>
 <section class="band" aria-label="Platform capabilities"><span>12 AI specialists</span><span>Live research</span><span>Full-stack MVP exports</span><span>Cloud publishing</span></section>
-<section class="block" id="process">
+<section class="block process-block" id="process">
 <div class="section-heading"><div><div class="eyebrow">THE WORKFLOW</div><h2>From idea to <em>first product.</em></h2></div><p>Build with evidence, approve the decisions that matter, then turn the scope into a working pilot.</p></div>
 <div class="split"><div class="steps">
 <button aria-pressed="true" data-step="0"><b>01</b><div><strong>Research & validate</strong><small>Identify your audience, competitors and gaps, with optional live sources.</small></div></button>
@@ -58,12 +58,12 @@
 <div class="section-heading"><div><div class="eyebrow">YOUR AI TEAM</div><h2>Many minds.<br><em>One mission.</em></h2></div><p>Specialists work in sequence, share the approved scope and produce actionable output. You remain in control.</p></div>
 <div id="roles"></div><a class="outline section-cta" href="/agents">Meet all 12 agents →</a>
 </section>
-<section class="block" id="features"><div class="section-heading"><div><div class="eyebrow">FOUNDER WORKSPACE</div><h2>Built for the <em>first release.</em></h2></div></div>
+<section class="block features-block" id="features"><div class="section-heading"><div><div class="eyebrow">FOUNDER WORKSPACE</div><h2>Built for the <em>first release.</em></h2></div></div>
 <div class="feature-grid">
-<article><span class="feature-symbol">◎</span><h3>Live research</h3><p>Optional web research returns source links for you to evaluate.</p><a href="/how-it-works">Research workflow →</a></article>
-<article><span class="feature-symbol">⌘</span><h3>Coordinated AI team</h3><p>12 roles cover strategy, product, design, engineering, QA and growth.</p><a href="/agents">Explore agents →</a></article>
-<article><span class="feature-symbol">▤</span><h3>Working product</h3><p>Generate a record-based web app, download full-stack source and try the interactive preview.</p><a href="/templates">Explore templates →</a></article>
-<article><span class="feature-symbol">↗</span><h3>Hosted pilots</h3><p>Publish after review with customer sign-in and separate private cloud workspaces.</p><a href="/workforce">Open workspace →</a></article>
+<article><span class="feature-symbol research-art" aria-hidden="true">◎</span><h3>Live research</h3><p>Optional web research returns source links for you to evaluate.</p><a href="/how-it-works">Research workflow →</a></article>
+<article><span class="feature-symbol team-art" aria-hidden="true">⌘</span><h3>Coordinated AI team</h3><p>12 roles cover strategy, product, design, engineering, QA and growth.</p><a href="/agents">Explore agents →</a></article>
+<article><span class="feature-symbol build-art" aria-hidden="true">▤</span><h3>Working product</h3><p>Generate a record-based web app, download full-stack source and try the interactive preview.</p><a href="/templates">Explore templates →</a></article>
+<article><span class="feature-symbol launch-art" aria-hidden="true">↗</span><h3>Hosted pilots</h3><p>Publish after review with customer sign-in and separate private cloud workspaces.</p><a href="/workforce">Open workspace →</a></article>
 </div></section>
 <section class="block" id="pricing"><div class="section-heading"><div><div class="eyebrow">PRICING</div><h2>Start <em>without commitment.</em></h2></div><p>Use offline tools or sign in for the AI pilot. No paid checkout is required to start.</p></div><div class="split tiers"><article><h3>Starter</h3><strong>Free</strong><p>Offline quick planning, a break-even calculator, local drafts and tracker exports.</p><a class="outline" href="/founder?mode=quick">Try offline tools ↗</a></article><article class="featured"><h3>Founder</h3><strong id="access">Free beta</strong><p id="plan">AI planning and product generation with an account, daily usage limits and optional live research.</p><a class="primary" href="/signup">Create account ↗</a></article></div><a class="textlink section-cta" href="/pricing">See plan details →</a></section>
 <section id="faq" class="block"><div class="eyebrow">QUESTIONS</div><h2>Before you <em>start.</em></h2>

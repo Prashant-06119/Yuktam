@@ -27,11 +27,11 @@ byId('composer').onsubmit=e=>{
     location.assign('/workforce')
   }catch{byId('notice').textContent='Browser storage is unavailable. Copy your idea and select Open workspace.'}
 }
-const menu=byId('menu')
-function toggle(open){byId('links').classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open))}
-menu.onclick=()=>toggle(menu.getAttribute('aria-expanded')==='false')
-byId('links').onclick=()=>toggle(false)
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){toggle(false);menu.focus()}})
+const menu=byId('menu'),navPanel=byId('links')
+menu.onclick=()=>{navPanel.showModal();menu.setAttribute('aria-expanded','true')}
+byId('close-menu').onclick=()=>navPanel.close()
+navPanel.addEventListener('close',()=>{menu.setAttribute('aria-expanded','false');menu.focus()})
+navPanel.addEventListener('click',e=>{if(e.target.closest('a'))navPanel.close()})
 const examples=[
  ['One assignment. One focused session.','Start with students who struggle to finish a single assignment without checking their phones. Test a 25-minute session before adding more features.'],
  ['36 paying students to break even','At ₹149 per month and ₹35 in variable costs, each student contributes ₹114 toward ₹4,000 in monthly fixed costs. These are sample inputs.'],
@@ -61,77 +61,88 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
   }
 }).catch(()=>{})
 
-// Layered particle ribbons projected onto a fixed, high-DPI canvas.
-function ribbons(){
- const canvas=document.querySelector('canvas'),c=canvas.getContext('2d')
- if(!c)return
- let w,h,t=0,x=0,y=0,raf,visible=true,last=-100
- const reduced=matchMedia('(prefers-reduced-motion:reduce)')
- let seed=731
- function rand(){seed=seed*16807%2147483647;return seed/2147483647}
- const stars=Array.from({length:1250},()=>[rand(),rand(),rand(),rand()])
- const dots=Array.from({length:7500},()=>[rand(),rand(),rand(),rand()-.5])
- const colors=['#e4ad61','#ffe7b8','#f0b967','#89a8ec']
- function draw(now){
-   if(!visible||document.hidden)return
-   if(!reduced.matches)raf=requestAnimationFrame(draw)
-   if(now-last<48)return
-   last=now;t=reduced.matches?0:now*.00018
-   c.clearRect(0,0,w,h)
-   c.globalCompositeOperation='lighter'
-   for(const [u,v,k,a] of stars){
-     c.fillStyle=k>.64?'#ffe7bd':'#afc5f9'
-     c.globalAlpha=.12+a*.35*(.72+.28*Math.cos(t*3+v*30))
-     c.fillRect(u*w+x*k*6,v*h+y*k*7,k*1.45+.3,k*1.45+.3)
-   }
-   const mobile=w<740
-   for(const side of [0,1]){
-     c.save()
-     if(side){c.translate(w,0);c.scale(-1,1)}
-     const len=w*(mobile?.56:.535),amp=Math.min(h*.21,w*.15),base=h*(mobile?.54:.56)
-     const phase=t*.6+side*1.8
-     function wave(u,v){
-       const p=side?.63:.36
-       return base+amp*(u*1.58-.39+.37*Math.sin(phase+u*7.1+2*v)+
-         .71*Math.sin(u*6.7+p+v*2.5+.32*Math.sin(phase))+
-         (v-.5)*1.35*Math.cos(3.3*u+phase*.32)+.14*Math.sin(v*6+u*13+t)) + y*8*Math.cos(u*4)+x*6*(side?-1:1)
-     }
-     const glow=c.createRadialGradient(len*.18,base+amp*.29,0,len*.18,base+amp*.29,Math.max(len*.62,200))
-     glow.addColorStop(0,'#be84371f');glow.addColorStop(.36,'#ad6b2b12');glow.addColorStop(1,'#79502000')
-     c.globalAlpha=1;c.fillStyle=glow;c.fillRect(0,0,w,h)
-     for(let j=0;j<86;j++){
-       const v=j/85
-       c.beginPath()
-       for(let k=0;k<=100;k++){
-         const u=k/100,yy=wave(u,v)
-         if(!k)c.moveTo(0,yy);else c.lineTo(len*u,yy)
-       }
-       c.globalAlpha=(mobile?.034:.069)+.026*Math.sin(j*.64)
-       c.lineWidth=j%7?.58:1.1;c.strokeStyle=colors[j%9===0?3:j%3];c.stroke()
-     }
-     for(const [l,v,a,k] of dots){
-       const u=(l+t*.015*(.5+a))%1
-       const px=u*len,py=wave(u,v)+k*Math.pow(a,6)*amp*1.6
-       const r=.48+Math.pow(a,4)*1.75
-       c.fillStyle=colors[Math.floor(v*3)]
-       c.globalAlpha=(.22+a*.52)*Math.max(0,1-u*1.23)*(mobile?.55:1)
-       c.fillRect(px,py,r,r)
-     }
-     c.restore()
-   }
-   c.globalAlpha=1;c.globalCompositeOperation='source-over'
- }
- function reset(){
-   cancelAnimationFrame(raf)
-   const scale=Math.min(devicePixelRatio||1,2)
-   w=canvas.clientWidth;h=canvas.clientHeight;canvas.width=w*scale;canvas.height=h*scale
-   c.setTransform(scale,0,0,scale,0,0);last=-100;draw(performance.now())
- }
- new IntersectionObserver(([e])=>{visible=e.isIntersecting;reset()}).observe(canvas)
- new ResizeObserver(reset).observe(canvas)
- document.addEventListener('visibilitychange',reset)
- reduced.addEventListener('change',reset)
- window.addEventListener('pointermove',e=>{if(!reduced.matches){x=e.clientX/w-.5;y=e.clientY/h-.5}},{passive:true})
- reset()
+
+// Yuktam's original interactive metallic sculpture, rendered as a 3D projected knot.
+function sculpture(){
+  const canvas=byId('sculpture'),ctx=canvas.getContext('2d'),pause=byId('pause-motion')
+  if(!ctx){pause.hidden=true;return}
+  const media=matchMedia('(prefers-reduced-motion:reduce)')
+  let paused=media.matches,visible=true,dirty=true,drag=null,angle=0,tilt=0,hoverX=0,hoverY=0,clock=0,last=0,raf=0
+  const TAU=Math.PI*2
+  const metallic=['#132034','#64748b','#f1eee8','#8091a9','#111c2c','#cbd5e1','#26374e']
+  const golden=['#4d351c','#c9a16b','#fff1ce','#edcf93','#74562f','#f4d9a6','#473320']
+  const stops=[0,.14,.28,.45,.69,.92,1]
+  function update(){pause.textContent=paused?'▶':'Ⅱ';pause.setAttribute('aria-label',paused?'Resume sculpture rotation':'Pause sculpture rotation')}
+  function kick(){dirty=true;if(!raf&&visible&&!document.hidden)raf=requestAnimationFrame(render)}
+  function render(now){
+    raf=0
+    if(!visible||document.hidden)return
+    const rotating=!paused&&!drag
+    if(rotating)raf=requestAnimationFrame(render)
+    if(!dirty&&(!rotating||now-last<34))return
+    if(rotating&&last)clock+=Math.min(50,now-last)*.00031
+    last=now;dirty=false
+    const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio||1,2)
+    if(!w||!h)return
+    if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
+    ctx.setTransform(d,0,0,d,w*d/2,h*d/2)
+    ctx.clearRect(-w/2,-h/2,w,h)
+    const a=clock+angle+hoverX*.45-.33,b=.38+tilt+hoverY*.5+Math.sin(clock)*.2
+    const co=Math.cos(a),si=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b)
+    const scale=Math.min(w/7.8,h/5.2),points=[],n=w<600?265:390
+    for(let i=0;i<n;i++){
+      const u=i*TAU/n,x=Math.sin(u)+2*Math.sin(2*u),y=Math.cos(u)-2*Math.cos(2*u),z=-Math.sin(3*u)
+      const X=x*co-y*si,Y=x*si+y*co,Z=Y*sb+z*cb,f=scale*8/(10-Z)
+      points.push([X*f*1.34,(Y*cb-z*sb)*f*.8,Z,f*.63,u])
+    }
+    points.sort((a,b)=>a[2]-b[2])
+    for(const [x,y,z,r,u] of points){
+      const warm=Math.sin(u*3-clock*1.7)>.39,colors=warm?golden:metallic
+      const glow=ctx.createLinearGradient(x-r*.74,y-r*.74,x+r*.74,y+r*.74)
+      colors.forEach((v,i)=>glow.addColorStop(stops[i],v))
+      ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill()
+      ctx.strokeStyle='rgba(4,10,19,.52)';ctx.lineWidth=.68;ctx.stroke()
+    }
+  }
+  update()
+  pause.onclick=()=>{paused=!paused;last=0;update();kick()}
+  canvas.addEventListener('pointerdown',e=>{if(e.button!==0)return;drag=[e.clientX,e.clientY,angle,tilt];canvas.setPointerCapture(e.pointerId);kick()})
+  canvas.addEventListener('pointermove',e=>{
+    if(drag){angle=drag[2]+(e.clientX-drag[0])*.012;tilt=Math.max(-1.6,Math.min(1.6,drag[3]+(e.clientY-drag[1])*.012))}
+    else{hoverX=e.offsetX/canvas.clientWidth-.5;hoverY=e.offsetY/canvas.clientHeight-.5}
+    kick()
+  })
+  function end(){drag=null;last=0;kick()}
+  canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);canvas.addEventListener('lostpointercapture',end)
+  canvas.addEventListener('pointerleave',()=>{hoverX=0;hoverY=0;kick()})
+  canvas.addEventListener('keydown',e=>{
+    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return
+    e.preventDefault();angle+=e.key==='ArrowRight'?.25:e.key==='ArrowLeft'?-.25:0
+    tilt=Math.max(-1.6,Math.min(1.6,tilt+(e.key==='ArrowDown'?.25:e.key==='ArrowUp'?-.25:0)));kick()
+  })
+  new ResizeObserver(kick).observe(canvas)
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;last=0;if(visible)kick();else{cancelAnimationFrame(raf);raf=0}}).observe(canvas)
+  media.addEventListener('change',()=>{paused=media.matches;update();last=0;kick()})
+  document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden){cancelAnimationFrame(raf);raf=0}else kick()})
+  kick()
 }
-ribbons()
+sculpture()
+
+// Editorial section reveals and 3D card tilt, without hiding content if scripts fail.
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+  const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
+    if(!entry.isIntersecting)return
+    entry.target.animate([{opacity:0.15,transform:'translateY(26px)'},{opacity:1,transform:'none'}],{duration:650,easing:'cubic-bezier(.2,.75,.25,1)'})
+    observer.unobserve(entry.target)
+  }),{threshold:.12})
+  document.querySelectorAll('.landing .section-heading,.landing .feature-grid article,.landing .tiers article,.landing .final-cta').forEach(el=>observer.observe(el))
+  if(matchMedia('(hover:hover) and (pointer:fine)').matches){
+    document.querySelectorAll('.landing .feature-grid article,.landing .product-frame').forEach(card=>{
+      card.addEventListener('pointermove',e=>{
+        const box=card.getBoundingClientRect(),x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height
+        card.style.setProperty('--tilt-x',((.5-y)*8)+'deg');card.style.setProperty('--tilt-y',((x-.5)*9)+'deg')
+      })
+      card.addEventListener('pointerleave',()=>{card.style.removeProperty('--tilt-x');card.style.removeProperty('--tilt-y')})
+    })
+  }
+}
