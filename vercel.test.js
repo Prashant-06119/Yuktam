@@ -3,16 +3,17 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
 const {handler}=require('./api/dispatch')
+const {createHmac}=require('node:crypto')
 const {roles}=require('./workforce')
 const F=require('./engine')
 const brief={idea:'Help students finish study sessions',audience:'Indian students',notes:'',price:149,cost:35,fixed:4000}
 const env={SUPABASE_URL:'https://test.supabase.co',SUPABASE_PUBLISHABLE_KEY:'test-public',SUPABASE_SECRET_KEY:'test-private',NVIDIA_API_KEY:'test-model',NVIDIA_MODEL:'fixture',BETA_EMAILS:'founder@example.org,other@example.org'}
 const ids=['aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb']
-async function call(route,body,session='',settings=env,origin='https://app.test',method=body?'POST':'GET',authorization){
+async function call(route,body,session='',settings=env,origin='https://app.test',method=body?'POST':'GET',signature){
   const headers={}
   let data
   const res={setHeader:(k,v)=>{headers[k]=v},end:v=>{data=JSON.parse(v)}}
-  await handler({url:'/api/dispatch?route='+route,headers:{host:'app.test',origin,'x-founder':'founder-v1',cookie:session,authorization},method,body:structuredClone(body)},res,settings)
+  await handler({url:'/api/dispatch?route='+route,headers:{host:'app.test',origin,'x-founder':'founder-v1',cookie:session,'x-yuktam-signature':signature},method,body:structuredClone(body)},res,settings)
   return {data,status:res.statusCode,headers}
 }
 function fixture(t){
@@ -272,8 +273,17 @@ test('Background worker advances opted-in projects without a browser and stops a
   const run=(await call('runs',{...brief,workforce:true,ventureAuto:true,background:true},cookie,cfg)).data
   assert.equal(run.background,true)
   assert.equal((await call('worker',{},'',cfg,'','POST','Bearer '+'b'.repeat(64))).status,403)
-  const tick=()=>call('worker',{},'',cfg,'','POST','Bearer '+cfg.WORKER_SECRET)
-  for(let i=0;i<5;i++)assert.equal((await tick()).data.processed,true)
+  const sign=b=>createHmac('sha256',cfg.WORKER_SECRET).update(b.id+':'+b.rev+':'+b.expires).digest('hex')
+  const fetchBody=async()=>{const r=(await call('runs/'+run.id,null,cookie,cfg)).data;return {id:r.id,rev:r.rev,expires:Math.floor(Date.now()/1000)+120}}
+  const dispatch=(b,signature=sign(b))=>call('worker',b,'',cfg,'','POST',signature)
+  const tick=async()=>dispatch(await fetchBody())
+  const first=await fetchBody()
+  assert.equal((await dispatch(first,'0'.repeat(64))).status,403)
+  assert.equal((await dispatch({...first,expires:Math.floor(Date.now()/1000)-1})).status,403)
+  assert.equal((await dispatch({...first,expires:Math.floor(Date.now()/1000)+300})).status,403)
+  assert.equal((await dispatch(first)).data.processed,true)
+  assert.equal((await dispatch(first)).data.processed,false)
+  for(let i=0;i<4;i++)assert.equal((await tick()).data.processed,true)
   assert.equal((await tick()).data.processed,false)
   let latest=(await call('runs/'+run.id,null,cookie,cfg)).data
   assert.equal(latest.status,'review');assert.equal(latest.steps.length,5)

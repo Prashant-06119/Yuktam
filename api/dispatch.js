@@ -1,6 +1,6 @@
 'use strict'
 // A request completes at most one role. PostgreSQL owns the durable state.
-const {randomUUID,timingSafeEqual}=require('node:crypto')
+const {randomUUID,createHmac,timingSafeEqual}=require('node:crypto')
 const {request,fail,safeId,supabase}=require('../cloud')
 const F=require('../engine'), P=require('../providers'), W=require('../workforce')
 const planner=require('../planner'), B=require('../builder')
@@ -12,9 +12,14 @@ const list=s=>(s||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean)
 const token='founder-v1'
 const cookie='__Host-yk',productCookie='__Host-ykp'
 const workerEnabled=env=>typeof env.WORKER_SECRET==='string'&&/^[a-f0-9]{64}$/.test(env.WORKER_SECRET)
-function authorizedWorker(req,env){
-  const value=req.headers.authorization
-  return workerEnabled(env)&&typeof value==='string'&&/^Bearer [a-f0-9]{64}$/.test(value)&&timingSafeEqual(Buffer.from(value),Buffer.from('Bearer '+env.WORKER_SECRET))
+// A signed dispatch authorizes exactly one job revision for a short interval.
+function authorizedWorker(req,env,b){
+  const value=req.headers['x-yuktam-signature'],now=Math.floor(Date.now()/1000)
+  if(!workerEnabled(env)||typeof value!=='string'||!/^[a-f0-9]{64}$/.test(value)||
+    typeof b.id!=='string'||typeof b.rev!=='string'||!safeId(b.id)||!safeId(b.rev)||
+    !Number.isSafeInteger(b.expires)||b.expires<now||b.expires>now+180)return false
+  const expected=createHmac('sha256',env.WORKER_SECRET).update(b.id+':'+b.rev+':'+b.expires).digest()
+  return timingSafeEqual(Buffer.from(value,'hex'),expected)
 }
 const day=()=>new Date().toISOString().slice(0,10)
 function settings(env){
@@ -103,10 +108,10 @@ function patcher(rest,path,r){
     return (await rest(path+'&body->>rev=eq.'+previous+'&select=id','PATCH',{body:r})).length===1
   }
 }
-async function runWorker(rest,routes,env){
+async function runWorker(rest,routes,env,expected){
   if(!routes.length)return {processed:false}
   const job=(await rest('rpc/yuktam_next_work','POST',{}))[0]
-  if(!job||!safeId(job.owner)||!safeId(job.id)||!safeId(job.body?.rev)||job.body.background!==true)return {processed:false}
+  if(!job||!safeId(job.owner)||!safeId(job.id)||!safeId(job.body?.rev)||job.body.background!==true||job.id!==expected.id||job.body.rev!==expected.rev)return {processed:false}
   const r=job.body,path='yuktam_runs?owner=eq.'+job.owner+'&id=eq.'+job.id,patch=patcher(rest,path,r)
   if(!await advanceOnce(r,env,routes,patch))return {processed:false}
   return {processed:await patch()}
@@ -128,9 +133,11 @@ async function handler(req,res,env){
     const billing=require('../sandbox-billing')(env,rest)
     const hosted=products(rest)
     if(route==='worker'){
-      if(!post||!authorizedWorker(req,env))fail('Access denied.',403)
+      if(!post)fail('Access denied.',403)
+      const b=await getBody(req,1024)
+      if(!authorizedWorker(req,env,b))fail('Access denied.',403)
       if(!cloud)return send({processed:false})
-      return send(await runWorker(rest,routes,env))
+      return send(await runWorker(rest,routes,env,b))
     }
     // A customer's login uses a separate session cookie from the Founder account.
     const getCookie=name=>req.headers.cookie?.split(/;\s*/).find(x=>x.startsWith(name+'='))?.slice(name.length+1)

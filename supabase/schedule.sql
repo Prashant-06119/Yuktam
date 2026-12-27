@@ -5,7 +5,9 @@
 begin;
 create extension if not exists pg_cron;
 create extension if not exists pg_net with schema extensions;
--- pg_net must not be callable by unprivileged API roles.
+create extension if not exists pgcrypto with schema extensions;
+-- Restrict pg_net where possible. Managed grants may remain; the HTTP queue
+-- must never contain a reusable credential.
 revoke all on schema net from public,anon,authenticated;
 revoke all on all functions in schema net from public,anon,authenticated;
 revoke all on all tables in schema net from public,anon,authenticated;
@@ -14,15 +16,18 @@ create schema if not exists yuktam_private;
 revoke all on schema yuktam_private from public,anon,authenticated;
 create or replace function yuktam_private.dispatch_tick()
 returns void language plpgsql security invoker set search_path='' as $$
-declare secret_value text;
+declare secret_value text; job record; expires bigint; payload text;
 begin
- if not exists(select 1 from public.yuktam_next_work()) then return; end if;
+ select id,body->>'rev' as rev into job from public.yuktam_next_work();
+ if not found or job.rev is null or job.rev !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then return; end if;
  select decrypted_secret into secret_value from vault.decrypted_secrets where name='yuktam_worker';
  if secret_value is null or secret_value !~ '^[a-f0-9]{64}$' then return; end if;
+ expires:=floor(extract(epoch from clock_timestamp()))::bigint+120;
+ payload:=job.id::text||':'||job.rev||':'||expires::text;
  perform net.http_post(
    url:='https://yuktam-zeta.vercel.app/api/worker',
-   headers:=jsonb_build_object('Content-Type','application/json','Authorization','Bearer '||secret_value),
-   body:='{}'::jsonb,
+   headers:=jsonb_build_object('Content-Type','application/json','X-Yuktam-Signature',encode(extensions.hmac(payload,secret_value,'sha256'),'hex')),
+   body:=jsonb_build_object('id',job.id,'rev',job.rev,'expires',expires),
    timeout_milliseconds:=175000
  );
 end $$;
