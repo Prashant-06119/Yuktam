@@ -16,7 +16,7 @@ const roles=[
  ['Marketing Specialist','Growth','Drafts customer acquisition experiments and messaging without sending live campaigns.','Audience|Messaging|Acquisition experiments'],
  ['Growth Strategist','Growth','Defines metrics and decision rules for learning from feedback; improvements require consent.','Success metrics|Feedback loops|Growth experiments']
 ]
-const TAU=Math.PI*2,N=720
+const TAU=Math.PI*2,N=1320
 const circle=(r,x=0,y=0,z=0)=>t=>[x+r*Math.cos(t*TAU),y+r*Math.sin(t*TAU),z]
 const line=(a,b)=>t=>a.map((v,j)=>v+(b[j]-v)*t)
 const polygon=pts=>t=>{const n=pts.length-1,p=Math.min(n-.000001,t*n),i=Math.floor(p);return line(pts[i],pts[i+1])(p-i)}
@@ -41,15 +41,15 @@ function cloud(index){
  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  const paths=patterns[index]
  return Array.from({length:N},(_,i)=>{
-   const path=paths[i%paths.length],p=path((i/paths.length%1+Math.floor(i/paths.length)/Math.ceil(N/paths.length))%1),spread=.065
-   return [p[0]+(random()-.5)*spread,p[1]+(random()-.5)*spread,p[2]+(random()-.5)*.13,.55+random()*.45,random()]
+   const path=paths[i%paths.length],p=path((i/paths.length%1+Math.floor(i/paths.length)/Math.ceil(N/paths.length))%1),spread=.10
+   return [p[0]+(random()-.5)*spread,p[1]+(random()-.5)*spread,p[2]+(random()-.5)*.17,.55+random()*.45,random()]
  })
 }
 const clouds=roles.map((_,i)=>cloud(i))
 document.querySelectorAll('[data-agent-dots]').forEach(root=>{
  const sticky=root.dataset.scroll==='true'
  root.classList.add('dot-ready')
- root.innerHTML='<div class="dot-stage"><div class="dot-shell"><div class="dot-visual"><div class="dot-visual-top"><span>YUKTAM AI</span><span>✳</span></div><canvas aria-hidden="true"></canvas><div class="dot-visual-bottom"><span class="dot-category"></span><span>AI WORKFORCE</span></div></div><div class="dot-content"><div class="dot-content-top"><span class="dot-label">Your AI team</span><span class="dot-counter"></span></div><div class="dot-detail" aria-live="polite"><h3></h3><p></p><div class="dot-chips"></div></div><div class="dot-controls"><button type="button" class="dot-prev" aria-label="Previous agent">←</button><button type="button" class="dot-next" aria-label="Next agent">→</button><a href="/workforce">Start building ↗</a></div></div><div class="dot-tabs" aria-label="Choose an AI agent"></div></div></div>'
+ root.innerHTML='<div class="dot-stage"><div class="dot-shell"><div class="dot-pair"><div class="dot-visual"><div class="dot-visual-top"><span>YUKTAM AI</span><span>✳</span></div><canvas aria-hidden="true"></canvas><div class="dot-visual-bottom"><span class="dot-category"></span><span>AI WORKFORCE</span></div></div><div class="dot-content"><div class="dot-content-top"><span class="dot-label">Your AI team</span><span class="dot-counter"></span></div><div class="dot-detail" aria-live="polite"><h3></h3><p></p><div class="dot-chips"></div></div><div class="dot-controls"><button type="button" class="dot-prev" aria-label="Previous agent">←</button><button type="button" class="dot-next" aria-label="Next agent">→</button><a href="/workforce">Start building ↗</a></div></div></div><div class="dot-tabs" aria-label="Choose an AI agent"></div></div></div>'
  const q=s=>root.querySelector(s),stage=q('.dot-stage'),canvas=q('canvas'),ctx=canvas.getContext('2d'),tabs=q('.dot-tabs'),detail=q('.dot-detail')
  const motion=matchMedia('(prefers-reduced-motion:reduce)'),desktop=matchMedia('(min-width: 901px) and (min-height: 580px)')
  let active=-1,current=clouds[0].map(p=>p.slice()),target=clouds[0],raf=0,visible=false,last=0,clock=0,pointerX=0,pointerY=0,settled=false
@@ -62,18 +62,20 @@ document.querySelectorAll('[data-agent-dots]').forEach(root=>{
      const [name,category,desc,chips]=roles[i]
      q('.dot-counter').textContent=String(i+1).padStart(2,'0')+' / 12'
      q('.dot-category').textContent=category
+     q('.dot-visual').style.setProperty('--tile-hue',String([216,210,197,33,209,224,216,170,216,202,30,42][i]))
      detail.querySelector('h3').textContent=name
      detail.querySelector('p').textContent=desc
      q('.dot-chips').replaceChildren(...chips.split('|').map(c=>{const b=document.createElement('span');b.textContent=c;return b}))
      names.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
      q('.dot-prev').disabled=i===0;q('.dot-next').disabled=i===roles.length-1
-     if(!motion.matches)detail.animate([{opacity:.25,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'})
+     if(!motion.matches)[...detail.children].forEach((el,j)=>{el.getAnimations().forEach(a=>a.cancel());el.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:420,delay:j*65,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})})
      kick()
    }
    if(move&&scrolling()){
      const span=root.offsetHeight-stage.offsetHeight
      // An immediate jump keeps scroll selection and keyboard selection in sync.
-     window.scrollTo({top:window.scrollY+root.getBoundingClientRect().top+span*i/(roles.length-1),behavior:'instant'})
+     const y=window.scrollY+root.getBoundingClientRect().top+span*i/(roles.length-1)
+     if(window.__lenis){scrollLockUntil=performance.now()+950;window.__lenis.scrollTo(y,{duration:.85,force:true,onComplete:()=>{scrollLockUntil=0;onScroll()}})}else window.scrollTo({top:y,behavior:'instant'})
    }
  }
  q('.dot-prev').onclick=()=>choose(active-1,true)
@@ -82,9 +84,9 @@ document.querySelectorAll('[data-agent-dots]').forEach(root=>{
    if(!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
    e.preventDefault();const i=e.key==='Home'?0:e.key==='End'?11:active+(['ArrowDown','ArrowRight'].includes(e.key)?1:-1);choose(i,true);names[active].focus({preventScroll:true})
  })
- let scrollFrame=0
+ let scrollFrame=0,scrollLockUntil=0
  function onScroll(){
-   if(scrollFrame||!scrolling())return
+   if(scrollFrame||!scrolling()||performance.now()<scrollLockUntil)return
    scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;const span=root.offsetHeight-stage.offsetHeight;if(span>0)choose(Math.round(-root.getBoundingClientRect().top/span*11))})
  }
  window.addEventListener('scroll',onScroll,{passive:true})
@@ -106,7 +108,7 @@ document.querySelectorAll('[data-agent-dots]').forEach(root=>{
      const [x,y,z,brightness,noise]=p
      const X=x*Math.cos(ax)+z*Math.sin(ax),Z=z*Math.cos(ax)-x*Math.sin(ax),Y=y*Math.cos(ay)-Z*Math.sin(ay),f=3/(3-Z)
      const pulse=motion.matches?1:.86+.14*Math.sin(clock*2+noise*TAU)
-     const radius=(.85+brightness*.95)*f*Math.max(.75,Math.min(1.1,w/470))
+     const radius=(.65+brightness*.67)*f*Math.max(.75,Math.min(1.1,w/470))
      ctx.fillStyle=noise>.8?'#fff8e8':noise>.48?'#edcf93':'#c39b60'
      ctx.globalAlpha=brightness*pulse*(.8+Z*.2)
      ctx.beginPath();ctx.arc(X*scale*f,Y*scale*f,radius,0,TAU);ctx.fill()
