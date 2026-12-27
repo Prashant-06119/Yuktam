@@ -32,3 +32,12 @@ test('normalizes exact field case and existing source markers without manufactur
   assert.equal(normalizeCitations({Evidence:'S9999'},[{id:'S10001'}]).Evidence,'S9999')
   assert.throws(()=>W.check(role,normalizeRole(role,{...raw,other:'no'})))
 })
+
+test('preserves list content and accepts separator drift without accepting extra fields',()=>{
+  const {normalizeRole}=require('./workforce-model')
+  const role=W.roles[8]
+  const value={Threats:['XSS','Data leaks'],controls:{XSS:'Escape output'},open_risks:'Requires review'}
+  assert.deepEqual(W.check(role,normalizeRole(role,value)),{Threats:'- XSS\n- Data leaks',Controls:'XSS: Escape output','Open risks':'Requires review'})
+  assert.throws(()=>W.check(role,normalizeRole(role,{...value,unknown:'no'})))
+  assert.throws(()=>W.check(role,normalizeRole(role,{...value,Threats:[42]})))
+})

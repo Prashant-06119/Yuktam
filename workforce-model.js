@@ -2,13 +2,28 @@
 const P = require('./providers')
 const W = require('./workforce')
 // Only normalize harmless format drift; never invent fields or sources.
+const keyForm=key=>key.trim().toLowerCase().replace(/[\s_-]+/g,'')
+function plainField(value,depth=0) {
+    if(typeof value==='string')return value
+    if(depth>=3||!value||typeof value!=='object')return null
+    const entries=Array.isArray(value)?value.map(v=>['',v]):Object.entries(value)
+    if(!entries.length||entries.length>20)return null
+    const lines=[]
+    for(const [key,v] of entries){
+        const line=plainField(v,depth+1)
+        if(line===null||!line.trim())return null
+        lines.push(key?key+': '+line:'- '+line)
+    }
+    const result=lines.join('\n')
+    return result.length<=2000?result:null
+}
 function normalizeRole(role,value) {
     if(!value||typeof value!=='object'||Array.isArray(value))return value
     const normalized=Object.create(null)
     for(const [key,entry] of Object.entries(value)){
-        const field=role.fields.find(f=>f.toLowerCase()===key.trim().toLowerCase())
+        const field=role.fields.find(f=>keyForm(f)===keyForm(key))
         if(!field||Object.hasOwn(normalized,field))return value
-        normalized[field]=entry
+        normalized[field]=plainField(entry)??entry
     }
     return normalized
 }
