@@ -13,3 +13,13 @@ test('retries invalid model JSON via workforce validation', async () => { let ca
 test('limits fallback attempts and keeps key out of errors', async () => { let calls = 0; const ask = makeAdapter([cfg, cfg], {maxCalls: 1, request: async () => {calls++; throw Error('network failure')}}); await assert.rejects(ask(input), error => !error.message.includes(cfg.key)); assert.equal(calls, 1)})
 test('rejects oversized response and unknown role', async () => { let calls = 0; const ask = makeAdapter([cfg], {request: async () => {calls++; return {ok: true, body: Readable.from([Buffer.alloc(256001)])}}}); await assert.rejects(ask(input), /too large/); await assert.rejects(ask({...input, role: {id: 'unknown'}}), /Unknown role/); assert.equal(calls, 1)})
 test('aborted signal makes no requests', async () => { const controller = new AbortController(); controller.abort(); let calls = 0; const ask = makeAdapter([cfg], {signal: controller.signal, request: async () => {calls++; return reply('{}')}}); await assert.rejects(ask(input)); assert.equal(calls, 0)})
+test('market prompt includes exact source IDs and explicit schema', async () => {
+  let sent
+  const ask=makeAdapter([cfg],{request:async(_url,options)=>{sent=JSON.parse(options.body);return reply('{}')}})
+  await ask({...input,role:W.roles[1],context:{sources:[{id:'S10001',text:'A source'},{id:'S10002',text:'Another source'}]}})
+  const prompt=sent.messages[0].content
+  assert.match(prompt,/Allowed source markers: \[S10001\], \[S10002\]/)
+  assert.match(prompt,/In Evidence include at least one/)
+  assert.match(prompt,/"Audience":"concise plain text"/)
+  assert.doesNotMatch(prompt,/like \[S1\]/)
+})
