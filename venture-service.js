@@ -8,6 +8,19 @@ function queueVenture(r){
 // Never persist provider messages or raw model content. Only expose known local validation messages.
 const issues=new Set(['Invalid product definition.','Choose a valid product theme.','Choose one to five collections.','Exactly three features are required.','Choose two to eight useful fields, with a text field first.','Unsupported field.','Choose two to five options.','Names must be distinct.','Use short plain text.','Choose up to three automation rules.','Invalid record automation.','Invalid automation value.','Incompatible automation fields.','Missing automation value.','Invalid automation text.'])
 function safeIssue(error){return issues.has(error?.message)?error.message:error instanceof SyntaxError?'Malformed JSON or compiled output.':'Product schema or quality check failed.'}
+function normalizeCollections(raw){
+  if(!raw||typeof raw!=='object'||!Array.isArray(raw.collections)||raw.automations?.length)return raw
+  const collections=raw.collections.map(c=>{
+    if(!c||!Array.isArray(c.fields)||c.fields.length<2||c.fields.length>8||c.fields[0]?.type==='text')return c
+    const pos=c.fields.findIndex(f=>f?.type==='text')
+    if(pos>0)return {...c,fields:[c.fields[pos],...c.fields.filter((_,i)=>i!==pos)]}
+    // A record must have an editable title for the record runtime. Preserve all model fields.
+    if(pos<0&&c.fields.length<8&&!c.fields.some(f=>typeof f?.label==='string'&&f.label.trim().toLowerCase()==='record name'))
+      return {...c,fields:[{label:'Record name',type:'text'},...c.fields]}
+    return c
+  })
+  return {...raw,collections}
+}
 function normalizeFeatureCards(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw)||!Array.isArray(raw.features)||!Array.isArray(raw.collections)||!raw.collections.length)return raw
   const features=raw.features.slice(0,3)
@@ -27,7 +40,7 @@ async function buildVenture(r,ask,signal){
     try{
       const raw=await ask(7,{...context,correction:pass?'Previous definition failed validation: '+safeIssue(error)+' Return the complete object, not a partial correction.':''})
       if(signal.aborted||r.status==='cancelled')return
-      const spec=Venture.validate(normalizeFeatureCards(raw)),checks=Venture.qa(spec,r.id)
+      const spec=Venture.validate(normalizeFeatureCards(normalizeCollections(raw))),checks=Venture.qa(spec,r.id)
       new Script(Venture.compile(spec,r.id).split('<script>')[1].split('</script>')[0])
       r.venture=spec;r.ventureChecks=[...checks,'Compiled JavaScript syntax'];r.ventureBuilding=false;r.status='complete';r.error=''
       return
@@ -35,4 +48,4 @@ async function buildVenture(r,ask,signal){
   }
   throw error||Error('Product build failed.')
 }
-module.exports={queueVenture,buildVenture,normalizeFeatureCards}
+module.exports={queueVenture,buildVenture,normalizeFeatureCards,normalizeCollections}

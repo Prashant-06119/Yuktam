@@ -73,3 +73,12 @@ test('missing feature display cards are filled exclusively with runtime capabili
   assert.deepEqual(normalized.features[0],spec.features[0])
   assert.throws(()=>V.validate(normalizeFeatureCards({...reduced,collections:[]})))
 })
+
+test('moves an existing text field first without changing field content or indexed automation',()=>{
+  const {normalizeCollections}=require('./venture-service')
+  const spec=V.sample(r),c=spec.collections[0]
+  const reordered={...c,fields:[c.fields[1],c.fields[0],...c.fields.slice(2)]}
+  const raw={...spec,collections:[reordered,...spec.collections.slice(1)]}
+  assert.deepEqual(V.validate(normalizeCollections(raw)).collections[0],c)
+  assert.equal(normalizeCollections({...raw,automations:[{}]}).collections[0].fields[0].type,c.fields[1].type)
+})
