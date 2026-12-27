@@ -22,10 +22,8 @@ function nextPage(){
 }
 async function dashboard(){
   if(config.profile){const next=nextPage();if(next!='/dashboard')return location.replace(next)}
-  let items=[],info='This browser'
+  let items=[],info='Projects'
   const signed=!!config.profile
-  const storage='yuktam-founder-v1'+(config.profile?'-'+config.profile:config.cloud&&!config.serverless?'-guest':'')
-  try{items=JSON.parse(localStorage.getItem(storage)||'[]').filter(x=>x?.brief?.idea&&x.id&&(!config.cloud||signed||x.mode==='Offline'))}catch{}
   if(signed){
     signOutLink()
     $('welcome').textContent='Manage your agent runs, product builds and saved projects.'
@@ -33,8 +31,8 @@ async function dashboard(){
       const online=await request('runs')
       items=[...new Map([...items,...(online.list||online)].filter(x=>x?.brief?.idea&&x.id).map(x=>[x.id,x])).values()]
       info=online.warning?'Cloud sync unavailable — cached projects shown':'Cloud projects synced'
-    }catch{info='Could not load cloud projects; showing local cache'}
-  }else if(config.cloud)info='Sign in to view your cloud projects. Offline drafts are local.'
+    }catch{info='Could not load projects. Refresh to retry.'}
+  }else if(config.cloud)info='Sign in to view your cloud projects.'
   items.sort((a,b)=>b.created-a.created)
   const active=r=>!['complete','failed','cancelled','error'].includes(r.status)
   $('metric-total').textContent=items.length
@@ -48,15 +46,15 @@ async function dashboard(){
     const list=$('list');list.replaceChildren()
     for(const r of matches){
       const tile=document.createElement('article');tile.className='tile'
-      for(const [tag,value] of [['small',(r.plan?'12-role workforce':r.mode==='Offline'?'Offline':'Quick plan')+' · '+r.status],['h2',r.brief.idea.slice(0,110)],['small',new Date(r.created).toLocaleString()]]){
+      for(const [tag,value] of [['small',(r.plan?'12-role workforce':'Quick plan')+' · '+r.status],['h2',r.brief.idea.slice(0,110)],['small',new Date(r.created).toLocaleString()]]){
         const node=document.createElement(tag);node.textContent=value;tile.append(node)
       }
       const link=document.createElement('a');link.className='gold';link.href='/founder#project='+encodeURIComponent(r.id);link.textContent='Open project →'
       tile.append(document.createElement('br'),link)
-      if(r.venture&&r.mode!=='Offline'&&signed&&r.status==='complete'){const studio=document.createElement('a');studio.className='textlink';studio.href='/product-studio?id='+encodeURIComponent(r.id);studio.textContent='Edit product →';studio.style.marginLeft='16px';tile.append(studio)}
+      if(r.venture&&signed&&r.status==='complete'){const studio=document.createElement('a');studio.className='textlink';studio.href='/product-studio?id='+encodeURIComponent(r.id);studio.textContent='Edit product →';studio.style.marginLeft='16px';tile.append(studio)}
       list.append(tile)
     }
-    if(!matches.length)list.innerHTML=term||status?'<p>No matching projects.</p>':signed?'<article class="tile empty"><h2>Start your first project</h2><p>Give Yuktam a problem, an audience and your assumptions.</p><a class="primary" href="/workforce">Create a project →</a></article>':'<article class="tile empty"><h2>Your next startup starts here</h2><p>Sign in to sync your agent runs or create a local offline plan.</p><a class="primary" href="/login">Sign in →</a> <a class="textlink" href="/founder">Offline plan →</a></article>'
+    if(!matches.length)list.innerHTML=term||status?'<p>No matching projects.</p>':signed?'<article class="tile empty"><h2>Start your first project</h2><p>Give Yuktam a problem, an audience and your assumptions.</p><a class="primary" href="/workforce">Create a project →</a></article>':'<article class="tile empty"><h2>Your next startup starts here</h2><p>Sign in to start your AI team and open saved projects.</p><a class="primary" href="/login">Sign in →</a></article>'
   }
   $('filter').oninput=display;$('status-filter').onchange=display;display()
 }
@@ -71,7 +69,7 @@ async function init(){
   config=await request('config')
   if(!form)return $('profile')?settings():dashboard()
   if(config.email)return location.replace(nextPage())
-  if(!config.cloud){notice('Account access is unavailable. You can create a project and save it in this browser.');$('guest').hidden=false;$('google-status').textContent='Cloud accounts unavailable.';return}
+  if(!config.cloud){notice('Account access is unavailable. Please retry shortly.');$('guest').hidden=false;$('google-status').textContent='Cloud accounts unavailable.';return}
   notice(new URLSearchParams(location.search).get('auth')==='google_error'?'Google sign-in did not complete. Try again or use email.':'')
   form.hidden=false
   try{

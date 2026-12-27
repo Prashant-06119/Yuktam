@@ -58,7 +58,7 @@ test('Declared automations are checked, apply atomically and never fire on uncha
 })
 
 test('native product schema requires the complete top-level shape',()=>{
-  assert.deepEqual(V.schema.required,['name','headline','description','theme','features','collections','launch'])
+  assert.deepEqual(V.schema.required,['name','headline','description','layout','theme','features','collections','launch'])
   assert.equal(V.schema.additionalProperties,false)
   assert.throws(()=>V.validate({...V.sample(r),features:[]}),/Exactly three/)
 })
@@ -118,4 +118,26 @@ test('Import validates every row, skips duplicate canonical records, and never t
  assert.equal(ids,1,'No ID reserved before validation finishes')
  assert.throws(()=>V.importRows(spec,rows,0,[v,['Other',20,'2026-12-27','Planned']],id,1))
  assert.equal(V.importRows(spec,result.rows,0,[v],id).skipped,1)
+})
+test('Product layouts are validated and compile with a shared interactive runtime',()=>{
+ const base=V.sample(r)
+ const legacy={...base};delete legacy.layout
+ assert.equal(V.direction(V.validate(legacy)),'folio')
+ for(const layout of ['orbit','folio','mosaic']){
+   const spec=V.validate({...base,layout})
+   assert.equal(spec.layout,layout)
+   const html=V.compile(spec,'preview')
+   assert.ok(html.includes('class="product '+layout+'"'))
+   new Script(html.split('<script>')[1].split('</script>')[0])
+   assert.equal(V.qa(spec,'preview').length,5)
+ }
+ assert.throws(()=>V.validate({...base,layout:'other'}),/layout/)
+})
+test('Cloud builder and Studio require connected runs and skip offline generation',()=>{
+ const read=path=>require('node:fs').readFileSync(require('node:path').join(__dirname,path),'utf8')
+ const builder=read('ui.js'),studio=read('studio/product-studio.js')
+ assert.doesNotMatch(builder+studio,/Venture\.sample\(|demo-studio|localStorage|Forge\.simulate\(/)
+ assert.match(builder,/if\(!useModel\)return/)
+ assert.match(studio,/Venture\.preview\(/)
+ assert.match(read('studio/product-studio.html'),/id="source-file"/)
 })

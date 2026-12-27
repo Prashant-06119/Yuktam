@@ -1,12 +1,10 @@
 'use strict'
 const $=id=>document.getElementById(id),msg=text=>{$('status').textContent=text}
-const id=new URLSearchParams(location.search).get('id'),demo=new URLSearchParams(location.search).get('demo')==='1'
+const id=new URLSearchParams(location.search).get('id')
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
-let run,config={},local=false,draft,spec,dirty=false,busy=false,poll,gates={},experiments=[]
+let run,config={},draft,spec,dirty=false,busy=false,poll,gates={},experiments=[]
 const keys=['notes','hypothesis','result','customers','monthlyPrice','monthlyCosts','visitors','signups']
 const numeric=new Set(keys.slice(3))
-const themes={ocean:['#111e36','#9cd2ff'],jade:['#102d28','#79e2bd'],orchid:['#2b203d','#d5b8ff'],sunset:['#38261d','#ffcb89']}
-const storage=()=> 'yuktam-studio-draft:'+ (config.profile||'guest')+':'+run.id
 async function request(path,body){
  const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'X-Founder':config.token||'','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'})
  const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed.');return data
@@ -14,17 +12,19 @@ async function request(path,body){
 function memory(){return StudioCore.memory({...Object.fromEntries(keys.map(k=>[k,numeric.has(k)?$(k).valueAsNumber:$(k).value])),gates,experiments})}
 function controls(){
  const running=run?.status==='running'
- $('save').disabled=busy||running;$('refine').disabled=busy||running||local||!config.serverless||!config.model||dirty||run.status!=='complete'||run.usage.length>=(run.plan?36:12)
- $('cancel').hidden=local||!running||!run.studio?.pending;$('cancel').disabled=busy
+ $('save').disabled=busy||running;$('refine').disabled=busy||running||!config.serverless||!config.model||dirty||run.status!=='complete'||run.usage.length>=(run.plan?36:12)
+ $('cancel').hidden=!running||!run.studio?.pending;$('cancel').disabled=busy
  $('release').disabled=busy||running||dirty||!config.profile||!config.serverless
- $('sync').textContent=running?'AI refinement in progress':dirty?'Unsaved changes':local?'Local draft':'Cloud draft'
+ $('sync').textContent=running?'AI refinement in progress':dirty?'Unsaved changes':'Cloud draft'
 }
 function mutation(){dirty=true;controls();readIdentity();preview();check();metrics()}
 function readIdentity(){
+ if($('layout').value)spec.layout=$('layout').value;else delete spec.layout
  for(const k of ['name','headline','description','theme'])spec[k]=$(k).value
  for(let i=0;i<3;i++){spec.features[i].title=$('ft'+i).value;spec.features[i].description=$('fd'+i).value}
 }
 function bind(){
+ $('layout').value=spec.layout||''
  for(const k of ['name','headline','description','theme'])$(k).value=spec[k]
  const f=$('features');f.replaceChildren()
  spec.features.forEach((item,i)=>{
@@ -74,14 +74,17 @@ function populate(){
  if(draft.notice)msg(draft.notice)
 }
 function preview(){
- const v=$('visual'),palette=themes[spec.theme]||themes.ocean
- v.style.setProperty('--product-bg',palette[0]);v.style.setProperty('--product-accent',palette[1])
- const head=node('div',null,'mockhead');head.append(node('strong',spec.name||'Product'),node('small','PRIVATE PREVIEW'))
- const hero=node('div',null,'mockhero');hero.append(node('h2',spec.headline||'Your headline'),node('p',spec.description),node('span','Open workspace →','samplebtn'))
- const feat=node('div',null,'mockfeatures');spec.features.forEach(f=>{const c=node('div',null,'mockcard');c.append(node('strong',f.title),node('p',f.description));feat.append(c)})
- const data=node('div',null,'mockcollections');spec.collections.forEach(c=>{const card=node('div',null,'mockcard');card.append(node('strong',c.name),node('p',c.fields.map(f=>f.label).join(' · ')));data.append(card)})
- v.replaceChildren(head,hero,feat,data)
+ const container=$('visual')
+ try{Venture.preview(spec,run.id,container)}
+ catch(error){const root=container.shadowRoot||container.attachShadow({mode:'open'});root.replaceChildren(node('p',error.message))}
+ container.scrollTop=0
 }
+function source(){
+ const file=$('source-file').value
+ $('source-text').textContent=file==='product.json'?JSON.stringify(spec,null,2):ProductPack[file]
+}
+for(const file of ['product.json',...Object.keys(ProductPack)])$('source-file').append(new Option(file,file))
+$('source-file').onchange=source
 function check(){const list=$('checks');list.replaceChildren();try{for(const c of StudioCore.checked(spec,run.id).checks)list.append(node('li',c));$('open').disabled=$('export').disabled=false}catch(e){list.append(node('li',e.message));$('open').disabled=$('export').disabled=true}}
 function metrics(){const e=$('economics');e.replaceChildren();try{const m=StudioCore.economics(memory()),money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2});for(const [name,value] of [['Estimated MRR',money(m.mrr)],['Monthly revenue minus costs',money(m.net)],['Visitor conversion',m.conversion===null?'—':m.conversion.toFixed(1)+'%'],['Break-even customers',m.breakEven??'—']]){const p=node('p',name+' · ');p.append(node('strong',String(value)));e.append(p)}}catch(e2){e.textContent=e2.message}}
 function launch(){
@@ -108,12 +111,11 @@ function launch(){
 }
 $('add-experiment').onclick=()=>{if(experiments.length>=12)return;experiments.push({date:new Date().toISOString().slice(0,10),hypothesis:'',metric:'',status:'planned',result:''});dirty=true;controls();launch()}
 $('launch-export').onclick=()=>perform(()=>{const m=memory(),report={product:StudioCore.checked(spec,run.id).spec.name,recordedAt:new Date().toISOString(),manualChecks:StudioCore.gates.map(([key,label])=>({label,complete:m.gates[key]})),experiments:m.experiments,metrics:StudioCore.economics(m),launchPlan:spec.launch,disclaimer:'Founder-entered data and hypotheses, not independently verified.'};download('private-launch-readiness.json',JSON.stringify(report,null,2),'application/json')})
-function history(){const h=$('revisions');h.replaceChildren(node('p','Current revision '+draft.sequence,'muted'));for(const v of draft.history){const card=node('div',null,'version');card.append(node('strong','Revision '+v.sequence),node('p',v.spec.name+' · '+new Date(v.at).toLocaleString(),'muted'));const b=node('button','Restore draft');b.onclick=()=>perform(async()=>{if(dirty&&!confirm('Discard unsaved changes and restore this revision?'))return;if(local){run.studio=StudioCore.restore(run,v.sequence);persist()}else run=await request('runs/'+run.id+'/studio-restore',{rev:run.rev,updated:draft.updated||0,sequence:v.sequence});populate();msg('Revision restored as a new draft.')});card.append(b);h.append(card)}}
-function persist(){if(local)localStorage.setItem(storage(),JSON.stringify(run.studio))}
+function history(){const h=$('revisions');h.replaceChildren(node('p','Current revision '+draft.sequence,'muted'));for(const v of draft.history){const card=node('div',null,'version');card.append(node('strong','Revision '+v.sequence),node('p',v.spec.name+' · '+new Date(v.at).toLocaleString(),'muted'));const b=node('button','Restore draft');b.onclick=()=>perform(async()=>{if(dirty&&!confirm('Discard unsaved changes and restore this revision?'))return;run=await request('runs/'+run.id+'/studio-restore',{rev:run.rev,updated:draft.updated||0,sequence:v.sequence});populate();msg('Revision restored as a new draft.')});card.append(b);h.append(card)}}
 async function perform(job){if(busy)return;busy=true;controls();try{await job()}catch(e){msg(e.message)}finally{busy=false;controls()}}
 async function save(){
  const payload={spec:StudioCore.checked(spec,run.id).spec,memory:memory(),rev:run.rev,updated:draft.updated||0}
- if(local){run.studio=StudioCore.save(run,payload);persist()}else run=await request('runs/'+run.id+'/studio-save',payload)
+ run=await request('runs/'+run.id+'/studio-save',payload)
  populate();msg('Private draft saved. No live product changed.')
 }
 function download(name,data,type){const link=node('a'),url=URL.createObjectURL(new Blob([data],{type}));link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
@@ -121,9 +123,9 @@ function pollRun(){clearTimeout(poll);if(run.status!=='running')return;poll=setT
  run=run.busyUntil>Date.now()?await request('runs/'+run.id):await request('runs/'+run.id+'/advance',{rev:run.rev});if(run.status==='running'){controls();pollRun()}else{populate();msg(run.studio?.notice||run.error||'Refinement finished.')}}catch(e){msg(e.message+' Reload to check progress.')}},1600)}
 $('save').onclick=()=>perform(save)
 $('apply-json').onclick=()=>perform(()=>{spec=StudioCore.checked(JSON.parse($('json').value),run.id).spec;bind();mutation();msg('Schema validated. Save to persist this revision.')})
-for(const k of ['name','headline','description','theme'])$(k).oninput=mutation
+for(const k of ['name','headline','description','theme','layout'])$(k).oninput=mutation
 keys.forEach(k=>$(k).oninput=()=>{dirty=true;metrics();controls()})
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));document.querySelectorAll('.tab').forEach(t=>t.hidden=t.id!==b.dataset.tab);if(b.dataset.tab==='schema'){$('json').value=JSON.stringify(spec,null,2);dataEditor()}})
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));document.querySelectorAll('.tab').forEach(t=>t.hidden=t.id!==b.dataset.tab);if(b.dataset.tab==='source')source();if(b.dataset.tab==='schema'){$('json').value=JSON.stringify(spec,null,2);dataEditor()}})
 for(const k of ['desktop','mobile'])$(k).onclick=()=>{$('frame').classList.toggle('mobile',k==='mobile');$('desktop').setAttribute('aria-pressed',String(k==='desktop'));$('mobile').setAttribute('aria-pressed',String(k==='mobile'))}
 $('open').onclick=()=>perform(()=>{const v=StudioCore.checked(spec,run.id).spec;sessionStorage.setItem('yuktam-preview',JSON.stringify({spec:v,id:run.id+'-draft-'+draft.sequence}));const w=window.open('/product-preview','_blank');if(!w)throw Error('Preview popup blocked. Allow popups and try again.');w.opener=null})
 $('export').onclick=()=>perform(()=>{const v=StudioCore.checked(spec,run.id).spec;download('yuktam-fullstack-revision.zip',Starter.zip({...ProductPack,'product.json':JSON.stringify(v,null,2)}),'application/zip')})
@@ -132,15 +134,13 @@ $('cancel').onclick=()=>perform(async()=>{run=await request('runs/'+run.id+'/can
 $('release').onclick=()=>perform(async()=>{if(!confirm('Create a separate private project for this checked draft? It uses one of your five template imports. Nothing will be published.'))return;const saved=await request('runs/import',{id:crypto.randomUUID(),brief:run.brief,venture:StudioCore.checked(spec,run.id).spec});location.href='/founder#project='+saved.id})
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
 async function init(){
- try{config=await request('config')}catch{config={}}
- let entry;try{entry=JSON.parse(sessionStorage.getItem('yuktam-studio-entry')||'null')}catch{}
- if(demo){local=true;run={id:'demo-studio',brief:{idea:'A client management workspace for freelancers',audience:'Freelancers',price:499,cost:60,fixed:4000,notes:''},status:'complete',usage:[],mode:'Offline'};run.venture=Venture.sample(run)}
- else if(entry?.local&&entry.id===id&&entry.run?.id===id){local=true;run=entry.run}
- else if(/^[a-f0-9-]{36}$/i.test(id||'')){run=await request('runs/'+id);$('return').href='/founder#project='+id}
- else throw Error('Open a generated product from Founder or try the demo from Dashboard.')
- if(local){try{const saved=JSON.parse(localStorage.getItem(storage())||'null');if(saved){StudioCore.checked(saved.spec,run.id);run.studio=saved}}catch{}}
+ config=await request('config')
+ if(config.serverless&&!config.profile)return location.replace('/login')
+ if(!/^[a-f0-9-]{36}$/i.test(id||''))return location.replace('/dashboard')
+ run=await request('runs/'+id)
+ $('return').href='/founder#project='+id
  if(!run.venture)throw Error('Build a product in Founder before opening Product Studio.')
  $('workspace').hidden=false;populate();if(run.status==='running')pollRun();else msg(draft.notice||'Edit your private draft. No API calls are needed for manual changes.')
- $('ai-note').textContent=local?'Sign in and open a cloud-built product to use AI refinement. Manual editing is free.':'Uses your existing AI run budget. Private memory is sent only if you confirm refinement.'
+ $('ai-note').textContent='Uses your existing AI run budget. Private memory is sent only if you confirm refinement.'
 }
 init().catch(e=>msg(e.message))

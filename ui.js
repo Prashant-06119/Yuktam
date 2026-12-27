@@ -1,12 +1,8 @@
 'use strict'
 const $=id=>document.getElementById(id)
 const form=document.querySelector('form'),dialog=document.querySelector('dialog')
-let storage='yuktam-founder-v1'
-let config={},useModel=false,current=null,selected=0,poll=null,transient=false,cache=[]
-try{cache=JSON.parse(localStorage.getItem(storage)||'[]')}catch{transient=true}
-function write(){
-  try{localStorage.setItem(storage,JSON.stringify(cache))}catch{transient=true}
-}
+let config={},useModel=false,current=null,selected=0,poll=null
+
 function el(name,text,cls){
   const e=document.createElement(name);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e
 }
@@ -46,13 +42,14 @@ const specialists=[
 const roster=r=>(r?!!r.plan:full)?specialists:Forge.roles
 function selectPath(v){
   full=v
-  if(full&&config.model&&(!config.cloud||config.email))useModel=true
+
   mode();team()
 }
 $('fast').onclick=()=>selectPath(false)
 $('full').onclick=()=>selectPath(true)
 $('privateAuto').onchange=mode
 function mode(){
+  useModel=!!(config.model&&(!config.cloud||config.email))
   $('fast').setAttribute('aria-pressed',String(!full))
   $('full').setAttribute('aria-pressed',String(full))
 
@@ -65,23 +62,23 @@ function mode(){
   $('backgroundLabel').hidden=!(full&&useModel&&config.background)
   $('account').hidden=!config.cloud
   $('account').textContent=config.email?'My account':'Sign in'
-  $('mode').textContent=useModel?'Model enabled':'Offline tools'
-  $('start').firstChild.textContent=full&&!useModel?(config.cloud&&!config.email?'Sign in for workforce ':'Set up AI workforce '):useModel?(full?'Run AI workforce ':'Run with model '):'Run quick plan '
-  $('start').formNoValidate=full&&!useModel
-  $('privacy').textContent=useModel?'Sends your brief and matching excerpts to '+config.provider+'. Usage fees may apply.':transient?'Session only. Export your report before leaving.':'Runs on this device. No API key or web search.'
+  $('mode').textContent=useModel?'AI connected':config.cloud&&!config.email?'Sign in required':'AI unavailable'
+  $('start').firstChild.textContent=useModel?(full?'Run AI workforce ':'Run quick plan '):config.cloud&&!config.email?'Sign in to build ':'Check availability '
+  $('start').formNoValidate=!useModel
+  $('privacy').textContent=useModel?'Sends your brief and selected sources to '+config.provider+'. Up to 12 calls.':'Sign in to use a connected AI model.'
+
   if(full){
     $('about').textContent=privateOnly?'All twelve agents will plan and build a private checked MVP within the existing call budget. Nothing is published until you authorize it.':'Review the first five decisions before the remaining seven specialists continue. The approved team plan automatically becomes a domain-specific web MVP, checks and launch kit.'
-    $('privacy').textContent=useModel?'Sends your brief to '+config.provider+'. Up to 36 calls including retries and builds. Fees may apply.':'This workflow requires a connected model. Quick plan also runs offline.'
+    $('privacy').textContent=useModel?'Sends your brief to '+config.provider+'. Up to 36 calls including retries and builds. Fees may apply.':'Sign in to use the AI workforce. A connected model is required.'
     return
   }
-  $('about').textContent=useModel?'Each role calls '+config.model+' on '+config.provider+'. You review the plan before the last call.':'Offline mode uses keyword matching, calculations and templates. Connect a model for AI-generated analysis.'
+  $('about').textContent=useModel?'Each role calls '+config.model+' on '+config.provider+'. You review the plan before the last call.':'A connected model is required to run the plan.'
 }
 function settings(){
-  popup('Execution mode',el('strong','Offline tools'),el('p','Deterministic planning tools. The last 30 runs stay in this browser when local storage is available. No language model is used.'),
-    button('Use offline tools',()=>{useModel=false;selectPath(false);dialog.close();if(current)edit(current.brief)},'outline'),
-    el('p',config.model?'Model available — '+config.model+' at '+config.provider+'. Matched notes, your idea, assumptions and earlier outputs are shared with that provider. Up to 12 calls for Quick plan or 36 for Workforce, including fallback and the product builder. Model runs are saved on the server and synced to Supabase in account mode. Tavily search is opt-in.':config.serverless?'AI access is currently unavailable. Use the free Quick plan to prepare a pilot and download a working tracker.':'Set a provider key and matching model ID in .env and run npm start. Open /founder through the server. Standalone HTML supports offline tools only.'))
-  if(config.cloud&&!config.email)$('dialogBody').append(button('Sign in',account,'primary'))
-  else if(config.model)$('dialogBody').append(button('Enable model calls',()=>{useModel=true;mode();dialog.close();if(current)edit(current.brief)},'primary'))
+  popup('AI connection',el('strong',config.model?config.provider:'No provider available'),el('p','Your brief, selected sources and prior work are shared with the configured model. Each run allows up to 12 calls for a quick plan or 36 for the workforce, including retries. Search is optional.'))
+  if(config.cloud&&!config.email)$('dialogBody').append(button('Sign in',()=>{dialog.close();account()},'primary'))
+  else if(!config.model)$('dialogBody').append(button('Retry connection',async()=>{connect(await api('config'));dialog.close();if(!useModel)settings()},'primary'))
+
 }
 $('settings').onclick=$('configure').onclick=settings
 const icons=[
@@ -157,11 +154,11 @@ function customize(r){
         action:controls.action.value,color:color.value,stages:[0,1,2].map(i=>controls['stage'+i].value)})
       const checks=Builder.qa(next,r.id)
       r.app=next;r.checks=checks
-      if(r.mode==='Offline')write()
+
       dialog.close();render()
     }catch(e){error.textContent=e.message}
   },'primary')
-  popup('Customize prototype',el('p',r.mode==='Offline'?'Changes are saved in this browser.':'Changes apply to this export session only. Download the ZIP before leaving.'),container,error,apply)
+  popup('Customize prototype',el('p','Changes apply to this export session only. Download the ZIP before leaving.'),container,error,apply)
 }
 async function releaseProduct(r){
   const endpoint='runs/'+r.id+'/'
@@ -205,7 +202,7 @@ function render(){
   const r=current
   if(!r)return
   $('editor').hidden=true;$('results').hidden=false
-  const local=r.mode==='Offline'
+
   $('status').textContent=({review:'Review the plan',running:'Working…',complete:'Founder report',cancelled:'Cancelled',failed:'Run paused'})[r.status]
   $('subject').textContent=r.brief.idea+' · '+r.brief.audience
   const d=$('detail'),a=$('actions')
@@ -234,7 +231,7 @@ function render(){
     a.append(button(r.autoPublish?'Approve scope & auto-publish →':r.plan?'Approve & continue →':'Approve & draft page →',()=>resume('approve',r.autoPublish||r.growthAuto?{publishApproved:!!r.autoPublish,growthApproved:!!r.growthAuto}:undefined),'primary'))
     if(r.autoPublish||r.growthAuto)a.append(button('Approve scope only',()=>resume('approve',{publishApproved:false,growthApproved:false}),'outline'))
   }
-  if(['running','review'].includes(r.status)&&!local&&!r.saving)a.append(button('Cancel run',()=>resume('cancel')))
+  if(['running','review'].includes(r.status)&&!r.saving)a.append(button('Cancel run',()=>resume('cancel')))
   if(r.autoPublication==='live'&&r.publicationId){const link=el('a','Open automatically published app ↗','source');link.href='/app?id='+r.publicationId;link.target='_blank';link.rel='noopener noreferrer';d.append(link)}
   if(r.autoPublication==='slot-limit')d.append(el('p','Build completed. Automatic publishing could not reserve a hosting slot.','warn'))
   if(r.growthAuto&&r.status==='complete')d.append(el('p','Growth automation enabled · '+(r.growthCycles||0)+' / 2 rounds. Waits for three new AI-consenting responses.','warn'))
@@ -253,11 +250,9 @@ function render(){
   if(['cancelled','failed'].includes(r.status)&&r.usage.length<(r.plan?36:12))a.append(button('Retry this step',()=>resume('retry'),'primary'))
   if(r.status==='complete'&&r.steps.length>0)a.append(button('Download landing page',()=>download('pilot-page.html',landing(r),'text/html'),'primary'))
   if(r.status==='complete'&&!r.venture){
-    d.append(el('p',local?'Generate a multi-feature local web MVP from a built-in template.':'Build a tailored, multi-feature web MVP and launch kit. The model proposes the product structure; Yuktam validates and compiles it.' ,'warn'))
-    a.append(button(local?'Build web MVP (template)':'Build web MVP',async()=>{
-      if(!local)return resume('venture')
-      r.venture=Venture.sample(r);r.ventureChecks=Venture.qa(r.venture,r.id);write();render()
-    },'primary'))
+    d.append(el('p','Build a web MVP and launch kit from this brief. Yuktam checks the model output before saving it.','warn'))
+    a.append(button('Build web MVP',()=>resume('venture'),'primary'))
+
   }
   if(r.venture){
     const v=Venture.validate(r.venture)
@@ -266,28 +261,21 @@ function render(){
     v.collections.forEach(c=>card.append(el('strong',c.name),el('p',c.fields.map(f=>f.label).join(' · '))))
     card.append(el('strong','Automated checks'),el('p',r.ventureChecks.join(' · ')),el('strong','Launch experiment'),el('p',v.launch.experiment),el('p',v.launch.metric))
     d.append(card)
-    if(location.protocol!=='file:'&&r.status==='complete')a.append(button('Open Product Studio →',()=>{sessionStorage.setItem('yuktam-studio-entry',JSON.stringify({id:r.id,local:r.mode==='Offline',run:r.mode==='Offline'?r:undefined}));location.href='/product-studio?id='+encodeURIComponent(r.id)},'primary'))
+    if(r.status==='complete')a.append(button('Open Product Studio →',()=>{location.href='/product-studio?id='+encodeURIComponent(r.id)},'primary'))
     if(location.protocol!=='file:')a.append(button('Open interactive preview',()=>{sessionStorage.setItem('yuktam-preview',JSON.stringify({spec:v,id:r.id}));location.href='/product-preview'},'primary'))
     a.append(button('Download local product ZIP',()=>download('yuktam-product.zip',Starter.zip(Venture.files(v,r.id,Forge.report(r),r.ventureChecks)),'application/zip'),'primary'))
     if(typeof ProductPack!=='undefined')a.append(button('Download full-stack source ZIP',()=>download('yuktam-fullstack-product.zip',Starter.zip({...ProductPack,'product.json':JSON.stringify(v,null,2),'founder-report.txt':Forge.report(r)}),'application/zip'),'primary'))
     a.append(button('Download working website',()=>download('index.html',Venture.compile(v,r.id),'text/html'),'outline'))
     d.append(el('p','The local ZIP runs in your browser. The full-stack ZIP includes a Node server, login and private SQLite storage. Publish on Yuktam for managed cloud hosting. Payments and external outreach require separate setup.','warn'))
     if(config.serverless&&config.profile&&config.hosted&&r.status==='complete'){
-      if(!local)a.append(button('Publish / manage live product',()=>releaseProduct(r),'primary'))
-      else a.append(button('Save template to account & publish',async()=>{
-        if(!confirm('Save this template and its brief to your Yuktam account? No AI calls or public publication occur yet.'))return
-        const saved=await api('runs/import','POST',{id:r.id,brief:r.brief,venture:v})
-        show(saved);await releaseProduct(saved)
-      },'primary'))
+      a.append(button('Publish / manage live product',()=>releaseProduct(r),'primary'))
+
     }
   }
   if(r.status==='complete'&&!r.app&&!r.venture){
-    d.append(el('p','Build a single-user browser tracker with custom fields, three stages, a goal and search. '+(local?'This uses a local template.':'The developer agent chooses the fields and workflow. Extra model usage may apply.'),'warn'))
-    a.append(button(local?'Build template app':'Run developer agent',async()=>{
-      if(local){
-        r.app=Builder.sample(r);r.checks=Builder.qa(r.app,r.id);write();render()
-      }else await resume('build')
-    },'primary'))
+    d.append(el('p','Generate a browser tracker with custom fields, three stages, a goal and search. This uses model calls.','warn'))
+    a.append(button('Run developer agent',()=>resume('build'),'primary'))
+
   }
   if(r.app){
     d.append(el('p',r.app.name+' · Passed checks — '+r.checks.join(', '),'warn'))
@@ -297,7 +285,7 @@ function render(){
     d.append(el('p','The source ZIP includes a local Node server, SQLite database schema, tests, landing page and report. Review before sharing.','warn'))
     a.append(button('Export app spec',()=>download('app.json',JSON.stringify(r.app,null,2),'application/json')))
   }
-  if(config.lab&&!local&&r.status==='complete'&&!r.code){
+  if(config.lab&&r.status==='complete'&&!r.code){
     a.append(button('Generate & test JS feature',async()=>{
       if(confirm('Use model calls to generate a JS function and tests, then run them in a local Docker container?'))await resume('code')
     }))
@@ -307,11 +295,11 @@ function render(){
     a.append(button('Export JS source',()=>download('feature.js.txt',r.code.source,'text/plain')),button('Export test cases',()=>download('cases.json',JSON.stringify(r.code.tests,null,2),'application/json')))
   }
   if(r.steps.length)a.append(button('Export report',()=>download('founder-report.txt',Forge.report(r),'text/plain')))
-  if(!local&&r.status==='running')a.append(button('Refresh',()=>loadRun(r.id)))
+  if(r.status==='running')a.append(button('Refresh',()=>loadRun(r.id)))
   const sum=k=>r.usage.reduce((s,t)=>s+t[k],0)
-  $('usage').textContent=local?'Offline tools · No AI calls'+(transient?' · Session only':''):r.mode+' · '+r.usage.length+' calls'+(r.usage.length&&r.usage.every(x=>x.input!==null)?' · '+(sum('input')+sum('output'))+' tokens':' · Tokens unavailable')+(r.usage.length&&r.usage.every(x=>x.usd!==null)?' · ~$'+sum('usd').toFixed(5):' · Cost unavailable')
+  $('usage').textContent=r.mode+' · '+r.usage.length+' calls'+(r.usage.length&&r.usage.every(x=>x.input!==null)?' · '+(sum('input')+sum('output'))+' tokens':' · Tokens unavailable')+(r.usage.length&&r.usage.every(x=>x.usd!==null)?' · ~$'+sum('usd').toFixed(5):' · Cost unavailable')
   if(r.usage.some(x=>x.tool))$('usage').textContent+=' · Tools used: '+r.usage.filter(x=>x.tool).map(x=>x.tool.replaceAll('_',' ')).join(', ')
-  if(!local){
+  {
     const history=r.usage.map(x=>((x.task||roster(r)[x.role]?.[0])||'Developer')+' · '+x.provider+' / '+x.model+(Number.isInteger(x.httpStatus)?' · HTTP '+x.httpStatus:''))
     if(history.length){const log=el('details');log.append(el('summary','Execution log'));history.forEach(row=>log.append(el('p',row)));d.append(log)}
     if(config.cloud){
@@ -325,7 +313,7 @@ function show(r){
   clearTimeout(poll)
   if(current?.id!==r.id||r.steps.length!==current.steps.length)selected=Math.max(0,r.steps.length-1)
   full=!!r.plan;current=r;mode();render()
-  if(r.status==='running'&&r.mode!=='Offline')poll=setTimeout(()=>invoke(()=>loadRun(r.id)),r.busyUntil?4000:800)
+  if(r.status==='running')poll=setTimeout(()=>invoke(()=>loadRun(r.id)),r.busyUntil?4000:800)
 }
 async function loadRun(id){
   const previous=current
@@ -334,33 +322,29 @@ async function loadRun(id){
   const r=advance?await api('runs/'+id+'/advance','POST',{rev:previous.rev}):await api('runs/'+id)
   if(current===previous&&current?.id===id&&current.status==='running')show(r)
 }
-async function localRun(r){
-  r.status='running';r.error=''
-  try{while(r.status==='running')await Forge.advance(r)}catch(e){r.status='failed';r.error=e.message}
-  cache=[r,...cache.filter(x=>x.id!==r.id)].slice(0,30);write();selected=Math.max(0,r.steps.length-1);show(r)
-}
+
 async function resume(action,body){
   const r=current
-  if(r.mode==='Offline')return localRun(r)
+
   const updated=await api('runs/'+r.id+'/'+action,'POST',body)
   if(current?.id===r.id)show(updated)
 }
 form.onsubmit=e=>{
   e.preventDefault()
   invoke(async()=>{
-    if(full&&!useModel)return config.cloud&&!config.email?account():settings()
+    if(!useModel)return config.cloud&&!config.email?account():settings()
     const b=read()
     $('start').disabled=true
     try{
-      if(useModel)show(await api('runs','POST',{...b,workforce:full,ventureAuto:full,privateAuto:!!(full&&$('privateAuto').checked),autoPublish:!!(full&&config.autolaunch&&$('autoPublish').checked),growthAuto:!!(full&&config.background&&$('background').checked&&$('growthAuto').checked),background:!!(full&&config.background&&$('background').checked),search:config.search&&$('web').checked}))
-      else await localRun(Forge.create(b))
+      show(await api('runs','POST',{...b,workforce:full,ventureAuto:full,privateAuto:!!(full&&$('privateAuto').checked),autoPublish:!!(full&&config.autolaunch&&$('autoPublish').checked),growthAuto:!!(full&&config.background&&$('background').checked&&$('growthAuto').checked),background:!!(full&&config.background&&$('background').checked),search:config.search&&$('web').checked}))
+
       $('results').scrollIntoView({block:'nearest'})
     }finally{$('start').disabled=false}
   })
 }
 $('history').onclick=()=>invoke(async()=>{
   const data=config.token&&(config.email||!config.serverless&&!config.cloud)?await api('runs'):[]
-  const list=[...cache,...(data.list||data)].sort((a,b)=>b.created-a.created)
+  const list=[...(data.list||data)].sort((a,b)=>b.created-a.created)
   popup('Projects',el('p',data.warning?'Sync unavailable. Showing cached runs.':list.length?'Recent runs':'Your first completed brief will appear here.'))
   if(location.protocol!=='file:'){
     const link=el('a','View dashboard ↗','source')
@@ -368,13 +352,13 @@ $('history').onclick=()=>invoke(async()=>{
   }
   for(const r of list){
     const item=el('div',null,'history')
-    const open=button('',()=>{dialog.close();useModel=r.mode!=='Offline';mode();show(r)})
+    const open=button('',()=>{dialog.close();mode();show(r)})
     const title=el('div',r.brief.idea.slice(0,62))
-    title.append(el('small',new Date(r.created).toLocaleString()+' · '+(r.plan?'Workforce':r.mode==='Offline'?'Offline':'Quick plan')+' · '+r.status))
+    title.append(el('small',new Date(r.created).toLocaleString()+' · '+(r.plan?'Workforce':'Quick plan')+' · '+r.status))
     open.append(title);item.append(open)
     if(r.status!=='running')item.append(button('Delete',async()=>{
       if(!confirm('Permanently delete this saved run?'))return
-      if(r.mode==='Offline'){cache=cache.filter(x=>x.id!==r.id);write()}else await api('runs/'+r.id,'DELETE')
+      await api('runs/'+r.id,'DELETE')
       item.remove();if(current?.id===r.id)edit()
     },'link'))
     $('dialogBody').append(item)
@@ -409,7 +393,7 @@ function orbit(){
 }
 function account(){
   if(!config.email&&config.serverless&&config.cloud){
-    try{sessionStorage.setItem('yk.brief',JSON.stringify({idea:$('idea').value,audience:$('audience').value}));sessionStorage.setItem('yk.next',full?'/workforce':'/founder')}catch{}
+    try{sessionStorage.setItem('yk.brief',JSON.stringify(Object.fromEntries(['idea','audience','price','cost','fixed','notes'].map(k=>[k,$(k).value]))));sessionStorage.setItem('yk.next',full?'/workforce':'/founder')}catch{}
     location.assign('/login');return
   }
   if(!config.email){
@@ -426,13 +410,13 @@ function account(){
       dialog.close()
       if(current)edit(current.brief)
       $('handoff').hidden=false
-      $('handoff').textContent=config.model?'Signed in. Open Model settings to enable AI.':'Signed in. Offline tools are ready.'
+      $('handoff').textContent=config.model?'Signed in. Your AI team is ready.':'Signed in. AI is currently unavailable.'
     }
-    popup('Founder account',el('p','Sign in to run AI agents and sync reports. Offline templates remain available without an account.'),mail,password,button('Sign in',()=>login('login'),'primary'),button('Create account',()=>login('signup'),'outline'))
+    popup('Founder account',el('p','Sign in to run AI agents and sync reports.'),mail,password,button('Sign in',()=>login('login'),'primary'),button('Create account',()=>login('signup'),'outline'))
     return
   }
   const b=config.billing
-  popup('My account',el('p',config.email),el('p',b.used+' of '+b.limit+' daily AI runs used. Resets at midnight UTC.'),el('p','Offline drafts stay in this browser. Model history is stored on the server and synced to Supabase.'))
+  popup('My account',el('p',config.email),el('p',b.used+' of '+b.limit+' daily AI runs used. Resets at midnight UTC.'),el('p','Model history is stored on the server and synced to Supabase.'))
   const box=$('dialogBody')
   if(b.enabled){
     const change=async action=>{
@@ -466,41 +450,31 @@ function account(){
 $('account').onclick=()=>invoke(async()=>{config=await api('config');mode();account()})
 function connect(c){
   config=c
-  if(full&&config.model&&(!config.cloud||config.email))useModel=true
-  if(config.cloud){
-    storage='yuktam-founder-v1'+(config.profile?'-'+config.profile:config.serverless?'':'-guest')
-    cache=[]
-    try{cache=JSON.parse(localStorage.getItem(storage)||'[]')}catch{transient=true}
-  }
+
   mode()
 }
 mode();team();orbit()
-if(location.protocol==='file:'){
-  document.querySelector('.brand').href='#'
-  document.body.classList.add('offline-preview')
-  $('privacy-link').hidden=true
-}else if(document.documentElement.dataset.preview==='offline'){
-  document.body.classList.add('offline-preview')
-  $('privacy').textContent='Private preview · Offline tools. Run the server package for connected AI.'
-}
-else api('config').then(c=>{
+api('config').then(c=>{
+
   connect(c)
   if((location.hash==='#signin'&&c.cloud&&!c.email)||location.hash==='#account')account()
   if(location.hash==='#example')$('example').click()
   const id=location.hash.match(/^#project=([0-9a-f-]{36})$/i)?.[1]
   if(id)invoke(async()=>{
-    const r=cache.find(x=>x.id===id)||await api('runs/'+id)
-    useModel=r.mode!=='Offline';show(r)
+    const r=await api('runs/'+id)
+    show(r)
   })
-}).catch(()=>{$('privacy').textContent='Server unavailable. Offline tools only.'})
+}).catch(()=>{$('privacy').textContent='Connection failed. Check availability to retry.'})
 
 try{
   const draft=JSON.parse(sessionStorage.getItem('yk.brief')||'null')
   if(typeof draft?.idea==='string'){
     $('idea').value=draft.idea.trim().slice(0,750)
     $('audience').value=typeof draft.audience==='string'?draft.audience.slice(0,150):''
+    for(const k of ['price','cost','fixed','notes'])if(typeof draft[k]==='string')$(k).value=draft[k]
+    if(typeof draft.notes==='string')$('sources').open=!!draft.notes
     $('handoff').textContent=$('audience').value?'Idea imported. Review the brief before starting.':'Idea imported. Add your first customers below to continue.'
-    $('handoff').hidden=false
+    $('handoff').hidden=!$('idea').value
     sessionStorage.removeItem('yk.brief')
   }
 }catch{}
