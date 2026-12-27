@@ -270,6 +270,10 @@ test('A hosted product has public-safe metadata, separate customer records, CAS,
   const change={rev:saved.data.rev,collection:0,op:'edit',id:saved.data.rows[0][0].id,values:['Physics',90,'2026-12-27','Completed']}
   const edited=await call(app+'/records',change,ca,cfg)
   assert.equal(edited.data.rows[0][0].values[1],90)
+  const batch=await call(app+'/records',{rev:edited.data.rev,collection:0,op:'import',values:[edited.data.rows[0][0].values,['Chemistry',20,'2026-12-27','Planned']]},ca,cfg)
+  assert.equal(batch.status,200);assert.equal(batch.data.added,1);assert.equal(batch.data.skipped,1)
+  assert.equal((await call(app+'/records',{rev:batch.data.rev,collection:0,op:'import',values:[['Invalid']]},ca,cfg)).status,400)
+  assert.equal((await call(app+'/records',null,ca,cfg)).data.rev,batch.data.rev)
   assert.equal((await call(base+'/publication',null,founder,cfg)).data.publication.workspaces,1)
   assert.equal((await call(app+'/feedback',{rating:5,note:'Useful',consent:false},cb,cfg)).status,400)
   assert.equal((await call(app+'/feedback',{rating:5,note:'Useful',consent:true},cb,cfg)).status,200)
@@ -415,4 +419,21 @@ test('Product Studio persists private revisions, rejects stale/other-owner edits
   assert.equal(rel.status,200)
   const publicProduct=await call('apps/'+rel.data.publication.id,null,'')
   assert.doesNotMatch(JSON.stringify(publicProduct.data),/Private learnings|Private draft/)
+})
+
+test('Explicit private autonomy finishes all twelve roles and product QA without a review click or publication',async t=>{
+  fixture(t)
+  const cookie=(await call('auth/login',{email:'founder@example.org',password:'testing123'})).headers['Set-Cookie']
+  const send=async(route,body)=>{const r=await call(route,body,cookie);assert.ok(r.status<300,JSON.stringify(r.data));return r.data}
+  let run=await send('runs',{...brief,workforce:true,ventureAuto:true,privateAuto:true,autoPublish:true,growthAuto:true})
+  const base='runs/'+run.id
+  assert.equal(run.autoPublish,false);assert.equal(run.growthAuto,false)
+  for(let i=0;i<13;i++){
+    assert.equal(run.status,'running')
+    run=await send(base+'/advance',{rev:run.rev})
+  }
+  assert.equal(run.status,'complete');assert.equal(run.scopeApproval,'preauthorized-private')
+  assert.equal(run.steps.length,12);assert.equal(run.usage.length,13)
+  assert.equal(run.publishPending,undefined);assert.ok(run.venture)
+  assert.match(run.ventureChecks.join(' '),/Atomic import/)
 })

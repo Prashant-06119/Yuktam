@@ -24,6 +24,7 @@ function service(rest){
   async function publish(owner,r){
     if(r.mode==='Offline'||r.status!=='complete'||!r.venture)fail('Finish a cloud product build before publishing.',409)
     const spec=snapshot(r.venture)
+    try{require('./venture-service').releaseChecks(spec,r.id)}catch{fail('Product failed release validation. Keep it private until repaired.',409)}
     const id=await rest('rpc/yuktam_publish','POST',{p_owner:owner,p_run:r.id,p_id:randomUUID(),p_spec:spec})
     if(!safeId(id))fail('Publishing requires a completed product and an available hosting slot (maximum 3).',409)
     return await status(owner,r.id)
@@ -45,20 +46,20 @@ function service(rest){
     return x?{rev:x.rev,rows:x.records}:{rev:null,rows:empty(p.spec)}
   }
   async function change(p,user,body){
-    if(body.rev!==null&&!safeId(body.rev)||!Number.isInteger(body.collection)||body.collection<0||body.collection>=p.spec.collections.length||!['add','edit','delete'].includes(body.op))fail('Check record details.')
+    if(body.rev!==null&&!safeId(body.rev)||!Number.isInteger(body.collection)||body.collection<0||body.collection>=p.spec.collections.length||!['add','edit','delete','import'].includes(body.op))fail('Check record details.')
     const current=await read(p,user)
     if(current.rev!==body.rev)fail('Records changed. Refresh the workspace before editing.',409)
     const i=body.collection,rows=current.rows[i]
     if(!Array.isArray(rows))fail('Workspace unavailable.',503)
     const id=body.op==='add'?randomUUID():body.id
-    if(body.op!=='add'&&(!safeId(id)||!rows.some(r=>r.id===id)))fail('Record unavailable.',404)
+    if(!['add','import'].includes(body.op)&&(!safeId(id)||!rows.some(r=>r.id===id)))fail('Record unavailable.',404)
     if(body.op==='add'&&rows.length>=maxRecords)fail('Pilot limit reached: 120 records per section.',409)
-    let all
-    try{all=V.applyChange(p.spec,current.rows,i,body.op,id,body.values,randomUUID,maxRecords)}catch(e){fail(e.message)}
+    let all,imported
+    try{if(body.op==='import'){imported=V.importRows(p.spec,current.rows,i,body.values,randomUUID,maxRecords);all=imported.rows}else all=V.applyChange(p.spec,current.rows,i,body.op,id,body.values,randomUUID,maxRecords)}catch(e){fail(e.message)}
     const rev=randomUUID()
     if(Buffer.byteLength(JSON.stringify(all))>245000)fail('Workspace is full. Export and remove older records first.',409)
     if(await rest('rpc/yuktam_product_write','POST',{p_app:p.id,p_user:user,p_old:current.rev,p_new:rev,p_records:all})!==true)fail('Workspace changed or publishing paused. Reload before editing.',409)
-    return {rev,rows:all}
+    return {rev,rows:all,...(imported?{added:imported.added,skipped:imported.skipped}:{})}
   }
   async function feedback(p,user){
     return (await rest('yuktam_product_feedback?app_id=eq.'+p.id+'&user_id=eq.'+user+'&select=rating,note&limit=1'))[0]||null

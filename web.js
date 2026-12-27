@@ -24,7 +24,9 @@ function website(origin){
    else if(/^(media|js)\//.test(f))register('/'+f,path.join(root,file))
    else if(/\.(css|js)$/.test(f))register('/studio/'+f,path.join(root,file))
  }
- for(const item of ['ui.js','starter.js','venture.js','product-export.js','builder.js','engine.js','style.css','index.html'])register(item==='index.html'?'/founder':'/'+item,path.join(__dirname,item))
+ for(const item of ['ui.js','starter.js','venture.js','builder.js','engine.js','style.css','index.html'])register(item==='index.html'?'/founder':'/'+item,path.join(__dirname,item))
+ const pack=Buffer.from(require('./product-pack')())
+ files.set('/product-export.js',{type:'text/javascript',buffer:pack,size:pack.length,etag:'W/"'+require('node:crypto').createHash('sha256').update(pack).digest('hex')+'"'})
  files.set('/workforce',files.get('/founder'))
  const paths=[...files].filter(([p,d])=>d.type==='text/html'&&p!=='/founder'&&p!=='/workforce'&&!['/studio','/login','/signup','/dashboard','/settings','/product-preview','/product-studio','/app'].includes(p)).map(([p])=>p)
  const extra={

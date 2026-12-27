@@ -58,6 +58,8 @@ async function execute(r,{signal,routes,env,factory,checkpoint,single=false}) {
       return result
     })
     if(signal.aborted||r.status==='cancelled')return
+    // Explicit private-only delegation skips the scope pause, never authorizes public release.
+    if(plan.status==='review'&&r.privateAuto===true){W.approve(plan);r.scopeApproval='preauthorized-private';r.autoPublish=false;r.growthAuto=false}
     r.steps=Object.values(plan.outputs)
     if(r.steps[3])r.steps[3]={...F.money(r.brief),...r.steps[3]}
     r.status=plan.status

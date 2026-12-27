@@ -36,8 +36,8 @@ function bind(){
 }
 function dataEditor(){
  const parent=$('collections');parent.replaceChildren()
- const locked=!!spec.automations?.length
- if(locked)parent.append(node('p','This product has indexed automations. Rename fields here; change the structure using the validated JSON editor.','muted'))
+ const locked=!!spec.automations?.length||spec.collections.some(c=>c.fields.some(f=>f.formula))
+ if(locked)parent.append(node('p','This product has indexed automations or calculated fields. Rename fields here; change the structure using the validated JSON editor.','muted'))
  const update=()=>{dirty=true;$('json').value=JSON.stringify(spec,null,2);preview();check();controls()}
  const makeInput=(label,value,cb,max)=>{const wrap=node('label',label),input=node('input');input.value=value;input.maxLength=max;input.oninput=()=>{cb(input.value);update()};wrap.append(input);return wrap}
  const action=(label,cb,disabled=false)=>{const b=node('button',label);b.disabled=disabled;b.onclick=()=>{cb();dataEditor();update()};return b}
@@ -48,15 +48,25 @@ function dataEditor(){
     const row=node('div',null,'field-editor');row.append(makeInput('Field '+(j+1),f.label,v=>f.label=v,55))
     const type=node('select');type.setAttribute('aria-label','Field '+(j+1)+' type')
     for(const t of ['text','longtext','number','date','choice','boolean','email']){const o=node('option',t);o.value=t;type.append(o)}
+    if(f.formula){
+      row.append(node('p','Calculated from number fields','muted'))
+      for(const [key,label,values] of [['op','Operation',[['add','Add'],['subtract','Subtract'],['multiply','Multiply']]],['left','First number',c.fields.flatMap((x,i)=>x.type==='number'&&!x.formula?[[i,x.label]]:[])],['right','Second number',c.fields.flatMap((x,i)=>x.type==='number'&&!x.formula?[[i,x.label]]:[])]]){
+        const l=node('label',label),select=node('select')
+        for(const [v,text] of values){const o=node('option',text);o.value=String(v);select.append(o)}
+        select.value=String(f.formula[key]);select.onchange=()=>{f.formula[key]=key==='op'?select.value:Number(select.value);update()};l.append(select);row.append(l)
+      }
+    }
     type.value=f.type;type.disabled=locked||j===0;type.onchange=()=>{f.type=type.value;if(f.type==='choice')f.options=['New','Done'];else delete f.options;dataEditor();update()};row.append(type)
     if(f.type==='choice')row.append(makeInput('Options (comma separated)',f.options.join(', '),v=>f.options=v.split(',').map(x=>x.trim()),280))
     row.append(action('Remove field',()=>c.fields.splice(j,1),locked||j===0||c.fields.length<=2));panel.append(row)
   })
-  panel.append(action('+ Field',()=>c.fields.push({label:'Field '+(c.fields.length+1),type:'text'}),locked||c.fields.length>=8),action('Remove collection',()=>spec.collections.splice(i,1),locked||spec.collections.length<=1));parent.append(panel)
+  const numericFields=c.fields.flatMap((f,i)=>f.type==='number'&&!f.formula?[i]:[])
+  panel.append(action('+ Field',()=>c.fields.push({label:'Field '+(c.fields.length+1),type:'text'}),locked||c.fields.length>=8),
+  action('+ Calculated field',()=>{let label='Calculated '+(c.fields.length+1);while(c.fields.some(f=>f.label.toLowerCase()===label.toLowerCase()))label+=' x';c.fields.push({label,type:'number',formula:{op:'multiply',left:numericFields[0],right:numericFields[1]}})},!!spec.automations?.length||numericFields.length<2||c.fields.length>=8),action('Remove collection',()=>spec.collections.splice(i,1),locked||spec.collections.length<=1));parent.append(panel)
  })
  $('add-collection').disabled=locked||spec.collections.length>=5
 }
-$('add-collection').onclick=()=>{if(spec.collections.length>=5||spec.automations?.length)return;const n=spec.collections.length+1;spec.collections.push({name:'Collection '+n,singular:'Record',fields:[{label:'Name',type:'text'},{label:'Status',type:'choice',options:['New','Done']}]});dataEditor();mutation();$('json').value=JSON.stringify(spec,null,2)}
+$('add-collection').onclick=()=>{if(spec.collections.length>=5||spec.automations?.length||spec.collections.some(c=>c.fields.some(f=>f.formula)))return;const n=spec.collections.length+1;spec.collections.push({name:'Collection '+n,singular:'Record',fields:[{label:'Name',type:'text'},{label:'Status',type:'choice',options:['New','Done']}]});dataEditor();mutation();$('json').value=JSON.stringify(spec,null,2)}
 function populate(){
  draft=StudioCore.draft(run);spec=structuredClone(draft.spec);dirty=false
  $('title').textContent=spec.name+' Studio';bind()

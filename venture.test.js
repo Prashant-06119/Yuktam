@@ -7,7 +7,7 @@ test('Compiler creates domain-specific collections, responsive HTML and a comple
     const spec=V.sample({brief:{idea,audience:'Test users'}})
     assert.equal(spec.collections.length,2)
     const checks=V.qa(spec,'test')
-    assert.equal(checks.length,4)
+    assert.equal(checks.length,5)
     const html=V.compile(spec,'test')
     new Script(html.split('<script>')[1].split('</script>')[0])
     assert.match(html,/Content-Security-Policy/)
@@ -38,7 +38,7 @@ test('Approved build retries a malformed model definition and publishes only che
   await buildVenture(run,async(i,ctx)=>{assert.equal(i,7);if(attempts===1)assert.match(ctx.correction,/Choose a valid product theme/);return ++attempts===1?{}:V.sample(run)},new AbortController().signal)
   assert.equal(attempts,2)
   assert.equal(run.status,'complete')
-  assert.ok(run.ventureChecks.length===5)
+  assert.ok(run.ventureChecks.length===6)
 })
 test('Invalid product never becomes a finished artifact',async()=>{
   const run=structuredClone(r)
@@ -91,8 +91,31 @@ test('Rich generated fields validate on both server and client, and enable calen
  assert.throws(()=>V.row(c,[...row.slice(0,-1),'false']))
  assert.throws(()=>V.row(c,[...row.slice(0,5),'not an email',true]))
  assert.throws(()=>V.row(c,[...row.slice(0,4),'a'.repeat(801),...row.slice(5)]))
- assert.equal(V.qa(checked,'test').length,4)
+ assert.equal(V.qa(checked,'test').length,5)
  const html=V.compile(checked,'test')
  for(const k of ['calendar-toggle','analytics-toggle','record-calendar','record-analytics'])assert.match(html,new RegExp('id="'+k+'"'))
  new Script(html.split('<script>')[1].split('</script>')[0])
+})
+
+test('Calculated fields are canonical on writes and reject unsupported references or overflow',()=>{
+ const spec=V.sample(r)
+ spec.collections=[{name:'Invoices',singular:'Invoice',fields:[{label:'Name',type:'text'},{label:'Units',type:'number'},{label:'Price',type:'number'},{label:'Total',type:'number',formula:{op:'multiply',left:1,right:2}}]}]
+ const checked=V.validate(spec),c=checked.collections[0]
+ assert.deepEqual(V.row(c,['Demo',3,15,999]),['Demo',3,15,45])
+ assert.throws(()=>V.row(c,['Demo',1e12,10,0]),/Calculated value exceeds/)
+ assert.throws(()=>V.validate({...spec,collections:[{...c,fields:[...c.fields.slice(0,3),{...c.fields[3],formula:{op:'multiply',left:3,right:2}}]}]}),/Formula requires/)
+ assert.match(V.qa(checked,'test').join(' '),/Calculated fields/)
+ assert.match(V.compile(checked,'test'),/aria-readonly/)
+})
+test('Import validates every row, skips duplicate canonical records, and never triggers automations',()=>{
+ const spec=V.validate({...V.sample(r),automations:[{source:0,field:3,equals:'Completed',target:1,values:[{copy:0},{copy:2},{value:'Ready'}]}]})
+ const rows=[[],[]],v=['Demo',30,'2026-12-27','Completed']
+ let ids=0;const id=()=>String(++ids)
+ const result=V.importRows(spec,rows,0,[v,v],id)
+ assert.deepEqual([result.added,result.skipped,result.rows[1].length],[1,1,0])
+ assert.deepEqual(rows,[[],[]])
+ assert.throws(()=>V.importRows(spec,rows,0,[v,[]],id))
+ assert.equal(ids,1,'No ID reserved before validation finishes')
+ assert.throws(()=>V.importRows(spec,rows,0,[v,['Other',20,'2026-12-27','Planned']],id,1))
+ assert.equal(V.importRows(spec,result.rows,0,[v],id).skipped,1)
 })

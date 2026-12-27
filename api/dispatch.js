@@ -5,7 +5,7 @@ const {request,fail,safeId,supabase}=require('../cloud')
 const F=require('../engine'), P=require('../providers'), W=require('../workforce')
 const planner=require('../planner'), B=require('../builder')
 const {generate}=require('../server')
-const {buildVenture,queueVenture}=require('../venture-service')
+const {buildVenture,queueVenture,releaseChecks}=require('../venture-service')
 const {service:products,snapshot:publicSnapshot}=require('../hosted-products')
 const Venture=require('../venture'),Growth=require('../growth')
 const Studio=require('../studio/js/studio-core'),{refine}=require('../studio-refinement')
@@ -124,6 +124,8 @@ function patcher(rest,path,r){
   }
 }
 async function finishPublication(rest,owner,r){
+  if(r.privateAuto===true||r.autoPublish!==true||r.plan?.approved!==true)return null
+  try{releaseChecks(r.venture,r.id)}catch{fail('Product failed release validation. Keep it private until repaired.',409)}
   return rest('rpc/yuktam_auto_publish','POST',{p_owner:owner,p_run:r.id,p_old:r.rev,p_new:randomUUID(),p_id:randomUUID(),p_spec:publicSnapshot(r.venture)})
 }
 async function runWorker(rest,routes,env,expected){
@@ -194,7 +196,7 @@ async function handler(req,res,env){
       if(!safeId(user?.id)){setCookie(productCookie,'',0);fail('Sign in to your product workspace.',401)}
       if(action==='feedback')return send(get?{feedback:await hosted.feedback(product,user.id)}:{feedback:await hosted.share(product,user.id,await getBody(req,2048))})
       if(get)return send(await hosted.read(product,user.id))
-      return send(await hosted.change(product,user.id,await getBody(req,4096)))
+      return send(await hosted.change(product,user.id,await getBody(req,36000)))
     }
     if(post&&route==='billing/webhook'&&cloud)return send(await billing.webhook(req))
     if(get&&route==='ready'){
@@ -290,7 +292,7 @@ async function handler(req,res,env){
       let r
       try{
         r=F.create(b.brief,'Hosted template')
-        r.id=b.id;r.venture=Venture.validate(b.venture);r.ventureChecks=Venture.qa(r.venture,r.id)
+        r.id=b.id;r.venture=Venture.validate(b.venture);r.ventureChecks=releaseChecks(r.venture,r.id)
       }catch{fail('Check the product and project brief.')}
       Object.assign(r,{status:'complete',rev:randomUUID(),sync:'synced'})
       if(await rest('rpc/yuktam_import','POST',{p_owner:owner,p_run:r})!==true)fail('At most five template imports per account.',429)
@@ -302,7 +304,7 @@ async function handler(req,res,env){
       let run
       try{run=F.create(b,'Cloud AI')}catch{fail('Check the brief, audience and costs.')}
       if(b.workforce===true)planner.attach(run)
-      Object.assign(run,{ventureAuto:b.ventureAuto===true&&!!run.plan,autoPublish:b.autoPublish===true&&b.ventureAuto===true&&!!run.plan,growthAuto:b.growthAuto===true&&b.background===true&&workerEnabled(env)&&!!run.plan,background:b.background===true&&workerEnabled(env),search:!!env.TAVILY_API_KEY&&b.search===true,rev:randomUUID(),sync:'synced'})
+      Object.assign(run,{privateAuto:b.privateAuto===true&&b.ventureAuto===true&&!!run.plan,ventureAuto:b.ventureAuto===true&&!!run.plan,autoPublish:b.privateAuto!==true&&b.autoPublish===true&&b.ventureAuto===true&&!!run.plan,growthAuto:b.privateAuto!==true&&b.growthAuto===true&&b.background===true&&workerEnabled(env)&&!!run.plan,background:b.background===true&&workerEnabled(env),search:!!env.TAVILY_API_KEY&&b.search===true,rev:randomUUID(),sync:'synced'})
       if(await rest('rpc/yuktam_start','POST',{p_owner:owner,p_run:run,p_max:cap,p_sandbox:billing.enabled})!==true)fail('Daily AI run limit reached. Resets at midnight UTC.',429)
       return send(run,201)
     }

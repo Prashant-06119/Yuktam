@@ -261,6 +261,7 @@ function createServer(env=process.env,file=env.DB_PATH||path.join(__dirname,'fou
         const run=F.create(legacy?{idea:b.brief.trim().slice(0,750).padEnd(10,'.'),audience:'People described in the brief',notes:'',price:299,cost:60,fixed:3000}:b,mode)
         if(legacy||b.workforce===true)planner.attach(run,legacy?b.brief:undefined)
         run.ventureAuto=b.ventureAuto===true&&!!run.plan
+        run.privateAuto=b.privateAuto===true&&run.ventureAuto
         run.search=!!env.TAVILY_API_KEY&&b.search===true
         if(active.has(owner)||active.size>=8)fail('Another run is active. Try again shortly.',409)
         ops.reserve(owner,pay,()=>save(owner,run))

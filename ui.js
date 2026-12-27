@@ -51,13 +51,17 @@ function selectPath(v){
 }
 $('fast').onclick=()=>selectPath(false)
 $('full').onclick=()=>selectPath(true)
+$('privateAuto').onchange=mode
 function mode(){
   $('fast').setAttribute('aria-pressed',String(!full))
   $('full').setAttribute('aria-pressed',String(full))
 
   $('webLabel').hidden=!(useModel&&config.search)
-  $('autoPublishLabel').hidden=!(full&&useModel&&config.autolaunch)
-  $('growthAutoLabel').hidden=!(full&&useModel&&config.background)
+  $('privateAutoLabel').hidden=!(full&&useModel)
+  const privateOnly=full&&$('privateAuto').checked
+  if(privateOnly){$('autoPublish').checked=false;$('growthAuto').checked=false}
+  $('autoPublishLabel').hidden=privateOnly||!(full&&useModel&&config.autolaunch)
+  $('growthAutoLabel').hidden=privateOnly||!(full&&useModel&&config.background)
   $('backgroundLabel').hidden=!(full&&useModel&&config.background)
   $('account').hidden=!config.cloud
   $('account').textContent=config.email?'My account':'Sign in'
@@ -66,7 +70,7 @@ function mode(){
   $('start').formNoValidate=full&&!useModel
   $('privacy').textContent=useModel?'Sends your brief and matching excerpts to '+config.provider+'. Usage fees may apply.':transient?'Session only. Export your report before leaving.':'Runs on this device. No API key or web search.'
   if(full){
-    $('about').textContent='Review the first five decisions before the remaining seven specialists continue. The approved team plan automatically becomes a domain-specific web MVP, checks and launch kit.'
+    $('about').textContent=privateOnly?'All twelve agents will plan and build a private checked MVP within the existing call budget. Nothing is published until you authorize it.':'Review the first five decisions before the remaining seven specialists continue. The approved team plan automatically becomes a domain-specific web MVP, checks and launch kit.'
     $('privacy').textContent=useModel?'Sends your brief to '+config.provider+'. Up to 36 calls including retries and builds. Fees may apply.':'This workflow requires a connected model. Quick plan also runs offline.'
     return
   }
@@ -207,7 +211,7 @@ function render(){
   const d=$('detail'),a=$('actions')
   d.replaceChildren();a.replaceChildren()
   if(r.researchStatus)d.append(el('p',r.researchStatus,'warn'))
-  if(r.status==='running'&&config.serverless)d.append(el('p',r.background&&config.background?'Background processing enabled for the next 24 hours. You can leave this tab; the team pauses for your approval.':'Keep this tab open to continue. Reopen a saved project to resume the next role.','warn'))
+  if(r.status==='running'&&config.serverless)d.append(el('p',r.background&&config.background?'Background processing enabled for the next 24 hours. You can leave this tab; '+(r.privateAuto?'the private build proceeds without a scope pause.':'the team pauses for your approval.')+'':'Keep this tab open to continue. Reopen a saved project to resume the next role.','warn'))
   if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.growthBuilding?'Analyzing consenting customer feedback…':r.publishPending?'Publishing the checked product…':r.ventureBuilding?'Building your product and running quality checks…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+roster(r)[r.steps.length]?.[0]+'…':'Preparing research…'))
   if(r.steps.length){
     d.append(el('h3',roster(r)[selected][0]))
@@ -348,7 +352,7 @@ form.onsubmit=e=>{
     const b=read()
     $('start').disabled=true
     try{
-      if(useModel)show(await api('runs','POST',{...b,workforce:full,ventureAuto:full,autoPublish:!!(full&&config.autolaunch&&$('autoPublish').checked),growthAuto:!!(full&&config.background&&$('background').checked&&$('growthAuto').checked),background:!!(full&&config.background&&$('background').checked),search:config.search&&$('web').checked}))
+      if(useModel)show(await api('runs','POST',{...b,workforce:full,ventureAuto:full,privateAuto:!!(full&&$('privateAuto').checked),autoPublish:!!(full&&config.autolaunch&&$('autoPublish').checked),growthAuto:!!(full&&config.background&&$('background').checked&&$('growthAuto').checked),background:!!(full&&config.background&&$('background').checked),search:config.search&&$('web').checked}))
       else await localRun(Forge.create(b))
       $('results').scrollIntoView({block:'nearest'})
     }finally{$('start').disabled=false}

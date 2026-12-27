@@ -73,3 +73,33 @@ Open a completed product from Founder or Dashboard, or visit `/product-studio?de
 Cloud drafts and founder memory persist inside the owner-scoped run JSON with compare-and-swap revision checks; no new database migration or credentials are required. Keep up to four previous product snapshots. The Launch tab keeps up to twelve experiments, founder-attested readiness checks and original research excerpts, with a private JSON export. Technical readiness checks reset after a spec revision; they do not certify a commercial launch. Manual business metrics (MRR, conversion, costs, break-even) are estimates based on founder-entered data, not payment or analytics integrations. The AI refinement agent uses the original model-call budget, validates and retries at most once; unsuccessful revisions preserve the last checked draft. The original product and existing hosted customer data never change from Studio. Create a separate private release project using the existing import limit, then explicitly review and publish through Founder. Studio's private memory is not exported into the generated product or public metadata; it is sent to the configured model only on explicit refinement confirmation.
 
 This remains a constrained, record-based full-stack generator, not a general-purpose arbitrary-code execution service. Existing hosted pilot limits still apply; do not claim live billing, automatic marketing, unrestricted background execution or production-quality results for every possible application.
+
+### Private autonomous builds and portable product data
+
+In Workforce, explicitly opt into **Build a private product autonomously** to delegate the
+scope checkpoint for the twelve-agent run. The same existing per-project model-call
+budget and daily run caps apply. If the background worker is configured, the run
+can continue without the open browser. Private mode never authorizes publishing
+or feedback-based growth. Review the checked draft and publish separately if desired.
+
+Generated number fields may use a validated formula over two ordinary numeric
+fields in the same collection (`add`, `subtract` or `multiply`, zero-based field
+indexes). The browser shows calculated values, but every server write recomputes
+them. Formula fields and indexed automation structure can be changed in the
+Studio JSON editor. This is a bounded declarative runtime, not arbitrary code
+execution or a general-purpose financial engine.
+
+Each generated app supports a validated append-only JSON import of 1–20 rows
+per submission, using arrays in field order or a matching exported workspace
+backup. Exact canonical duplicates are skipped; invalid rows or exceeded caps
+reject the whole batch. No automation is fired by imports. Hosted and exported
+products enforce private user data isolation and revision checks. Use small
+batches for larger backups.
+
+Before release the compiler reruns schema/data operations, import and calculation
+checks and JavaScript syntax compilation. Exported full-stack ZIPs include a
+product-specific `npm test` acceptance suite using a temporary in-memory SQLite
+database and synthetic accounts: authentication, CRUD, invalid import, stale
+revisions, isolation and logout. No third-party services or keys are needed for
+these tests. This is not a substitute for real browser, accessibility, load,
+or security testing. No arbitrary model-generated code is executed.

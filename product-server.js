@@ -47,7 +47,7 @@ function create({spec,file='product.sqlite',origin='',assets=__dirname}={}){
       let body={}
       if(post){
         const chunks=[];let size=0
-        for await(const x of req){size+=x.length;if(size>8192)error(413,'Request too large.');chunks.push(x)}
+        for await(const x of req){size+=x.length;if(size>36000)error(413,'Request too large.');chunks.push(x)}
         try{body=JSON.parse(Buffer.concat(chunks).toString()||'{}')}catch{error(400,'Invalid JSON.')}
         if(!body||typeof body!=='object'||Array.isArray(body))error(400,'Invalid body.')
       }
@@ -83,11 +83,11 @@ function create({spec,file='product.sqlite',origin='',assets=__dirname}={}){
       if(action==='/records'&&post){
         const current=read(user),i=body.collection
         if(body.rev!==current.rev)error(409,'Workspace changed. Refresh before editing.')
-        if(!Number.isInteger(i)||!spec.collections[i]||!['add','edit','delete'].includes(body.op))error(400,'Invalid record action.')
+        if(!Number.isInteger(i)||!spec.collections[i]||!['add','edit','delete','import'].includes(body.op))error(400,'Invalid record action.')
         const id=body.op==='add'?randomUUID():body.id
-        if(body.op!=='add'&&(!validId(id)||!current.rows[i].some(r=>r.id===id)))error(404,'Record not found.')
-        let rows
-        try{rows=V.applyChange(spec,current.rows,i,body.op,id,body.values,randomUUID,120)}catch(e){error(400,e.message)}
+        if(!['add','import'].includes(body.op)&&(!validId(id)||!current.rows[i].some(r=>r.id===id)))error(404,'Record not found.')
+        let rows,imported
+        try{if(body.op==='import'){imported=V.importRows(spec,current.rows,i,body.values,randomUUID,120);rows=imported.rows}else rows=V.applyChange(spec,current.rows,i,body.op,id,body.values,randomUUID,120)}catch(e){error(400,e.message)}
         const json=JSON.stringify(rows)
         if(Buffer.byteLength(json)>245000)error(409,'Workspace limit reached.')
         const rev=randomUUID()
@@ -95,7 +95,7 @@ function create({spec,file='product.sqlite',origin='',assets=__dirname}={}){
         if(current.rev===null)result=db.prepare('insert into workspaces values(?,?,?) on conflict do nothing').run(user,rev,json)
         else result=db.prepare('update workspaces set rev=?,records=? where user_id=? and rev=?').run(rev,json,user,current.rev)
         if(!result.changes)error(409,'Workspace changed. Refresh.')
-        return send(200,{rev,rows})
+        return send(200,{rev,rows,...(imported?{added:imported.added,skipped:imported.skipped}:{})})
       }
       if(action==='/feedback'&&get)return send(200,{feedback:db.prepare('select rating,note from feedback where user_id=?').get(user)||null})
       if(action==='/feedback'&&post){
