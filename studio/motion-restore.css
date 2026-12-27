@@ -168,3 +168,54 @@ html.lenis,html.lenis body{height:auto}
 .landing .final-cta{position:relative}
 .reel-preview video{filter:brightness(1.18)}
 .reel-preview.is-expanded video{filter:none}
+/* Real sampled dot preview. The unmasked source cross-fades as the
+   showreel expands, while the ordinary video remains a no-WebGL fallback. */
+.landing #hero #hero-dot-field{position:absolute;inset:0;width:100%;height:100%;z-index:1;opacity:0;pointer-events:none}
+.reel-preview.has-live-dots video{mask-image:none}
+.landing .reel-preview .reel-play{z-index:5}
+.reel-pause{z-index:5}
+@property --printed-radius{syntax:"<percentage>";inherits:false;initial-value:48%}
+.printed-role{color:#0c1c32;--printed-radius:43%;mask-image:radial-gradient(circle,#000 var(--printed-radius),transparent calc(var(--printed-radius) + 12%));mask-size:4.8px 4.8px;transition:--printed-radius .5s}
+.role-reel:hover .printed-role{--printed-radius:53%}
+@property --dot-type-ink{syntax:"<percentage>";inherits:false;initial-value:100%}
+.landing .dot-type-reveal{--dot-type-ink:32%;mask-image:radial-gradient(circle,#000 var(--dot-type-ink),transparent calc(var(--dot-type-ink) + 10%));mask-size:.064em .064em}
+.landing .dot-type-reveal.dot-type-revealed{animation:dot-ink-reveal 1.5s var(--dot-delay,0s) cubic-bezier(.22,.75,.24,1) both}
+@keyframes dot-ink-reveal{0%{--dot-type-ink:28%;transform:translateY(12px);opacity:.18}45%{opacity:1}100%{--dot-type-ink:125%;transform:none;opacity:1}}
+.landing .process-cards{position:relative;gap:58px}
+.landing .process-card{position:relative;gap:clamp(95px,12vw,160px)}
+.process-thread{position:absolute;inset:0;z-index:0;pointer-events:none}
+.process-thread svg{position:absolute;inset:0;display:block;overflow:visible;width:100%;height:100%}
+.process-thread path{fill:none;stroke:#edcf93;stroke-width:4.5;stroke-dasharray:0 11;stroke-linecap:round;opacity:.94}
+.thread-knots{position:absolute;inset:0}
+.thread-knot{position:absolute;display:block;width:26px;height:26px;border:1px solid #edcf9368;border-radius:50%;transform:translate(-50%,-50%) scale(.4);opacity:.28;background:#071224;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .45s;box-shadow:0 0 0 5px #071224}
+.thread-knot:after{content:'';position:absolute;inset:7px;border-radius:50%;background:#edcf93}
+.thread-knot.is-revealed{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.landing .process-art,.landing .process-copy{z-index:1;position:relative}
+.landing .process-card .process-copy{transition:transform .75s cubic-bezier(.2,.8,.2,1),opacity .4s}
+.landing .process-card:not(.thread-revealed) .process-copy{transform:translateY(16px);opacity:.67}
+.faq-ask{display:flex;align-items:center;gap:18px;padding:22px;background:#fffdf7;border-radius:28px;margin:32px 0 0;color:#0c1c32}
+.faq-ask .outline{margin-left:auto}
+.faq-ask h3{font-size:clamp(20px,2.2vw,30px);letter-spacing:-.035em}
+.faq-ask p{font-size:15px;margin-top:3px}
+.faq-dot-mark{width:94px;height:94px;flex:none;display:grid;place-items:center;border-radius:20px;overflow:hidden;background:#0c1c32}
+.faq-dot-mark canvas{width:100%;height:100%;display:block}
+.footer-dot-display{width:min(100%,1100px);height:clamp(120px,24vw,320px);margin:0 auto 35px;opacity:.9;overflow:hidden}
+.footer-dot-display canvas{width:100%;height:100%;display:block;cursor:crosshair}
+@media(max-width:900px){.landing .process-card{gap:70px}.process-thread path{stroke-width:3.8;stroke-dasharray:0 10}}
+@media(max-width:620px){
+ .landing .process-cards{padding-left:32px;gap:52px}
+ .landing .process-card{gap:18px}
+ .process-thread path{stroke-width:3.3;stroke-dasharray:0 9}
+ .thread-knot{width:20px;height:20px}.thread-knot:after{inset:5px}
+ .faq-ask{display:grid;grid-template-columns:60px minmax(0,1fr);gap:12px;padding:16px}.faq-dot-mark{width:60px;height:60px}.faq-ask .outline{grid-column:1/-1;width:100%;margin:0}
+ .printed-role{mask-size:3px 3px}.footer-dot-display{height:140px}
+}
+@media(prefers-reduced-motion:reduce){
+ .landing .dot-type-reveal{mask-image:none;animation:none!important;opacity:1;transform:none}
+ .printed-role{mask-image:none}
+ .landing .process-card:not(.thread-revealed) .process-copy{transform:none;opacity:1}
+ .thread-knot{opacity:1;transform:translate(-50%,-50%)}
+}
+/* The decorative thread is a sibling; alternate by article rather than
+   child index so it does not change the intended visual order. */
+@media(min-width:621px){.landing .process-card:nth-child(even) .process-art{order:0}.landing .process-card:nth-of-type(even) .process-art{order:2}}

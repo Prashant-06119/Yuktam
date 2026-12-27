@@ -87,3 +87,14 @@
 .dot-pair{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:12px;min-width:0}
 @media(max-width:900px),(max-height:579px){.dot-shell{grid-template-columns:1fr}.dot-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:620px){.dot-pair{grid-template-columns:1fr;gap:8px}}
+/* Interactive point-cloud surface; controls stay in the current SaaS UI. */
+.dot-visual canvas{cursor:grab;touch-action:pan-y;pointer-events:auto;z-index:2}
+.dot-visual.is-dragging canvas{cursor:grabbing}
+.dot-visual canvas:focus-visible{outline:2px solid #edcf93;outline-offset:-5px;border-radius:inherit}
+.dot-visual-top,.dot-visual-bottom{z-index:4}
+.dot-interaction-hint{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);font-size:11px;color:#fffaf09c;white-space:nowrap;z-index:4;pointer-events:none;letter-spacing:.01em}
+.dot-visual[data-renderer="webgl"]{isolation:isolate}
+.dot-tabs button{position:relative;isolation:isolate;overflow:hidden}
+.dot-tabs button::before{content:'';position:absolute;inset:0;background:#c79c541b;transform:scaleX(var(--agent-progress,0));transform-origin:left;z-index:-1;transition:transform .15s}
+.dot-tabs button[aria-pressed=true]::before{background:#edcf9310}
+@media(max-width:620px){.dot-interaction-hint{font-size:10px;bottom:15%}}
