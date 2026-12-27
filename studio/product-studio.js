@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id),msg=text=>{$('status').textContent=text}
 const id=new URLSearchParams(location.search).get('id'),demo=new URLSearchParams(location.search).get('demo')==='1'
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
-let run,config={},local=false,draft,spec,dirty=false,busy=false,poll
+let run,config={},local=false,draft,spec,dirty=false,busy=false,poll,gates={},experiments=[]
 const keys=['notes','hypothesis','result','customers','monthlyPrice','monthlyCosts','visitors','signups']
 const numeric=new Set(keys.slice(3))
 const themes={ocean:['#111e36','#9cd2ff'],jade:['#102d28','#79e2bd'],orchid:['#2b203d','#d5b8ff'],sunset:['#38261d','#ffcb89']}
@@ -11,7 +11,7 @@ async function request(path,body){
  const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'X-Founder':config.token||'','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'})
  const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed.');return data
 }
-function memory(){return StudioCore.memory(Object.fromEntries(keys.map(k=>[k,numeric.has(k)?$(k).valueAsNumber:$(k).value])))}
+function memory(){return StudioCore.memory({...Object.fromEntries(keys.map(k=>[k,numeric.has(k)?$(k).valueAsNumber:$(k).value])),gates,experiments})}
 function controls(){
  const running=run?.status==='running'
  $('save').disabled=busy||running;$('refine').disabled=busy||running||local||!config.serverless||!config.model||dirty||run.status!=='complete'||run.usage.length>=(run.plan?36:12)
@@ -47,7 +47,7 @@ function dataEditor(){
   c.fields.forEach((f,j)=>{
     const row=node('div',null,'field-editor');row.append(makeInput('Field '+(j+1),f.label,v=>f.label=v,55))
     const type=node('select');type.setAttribute('aria-label','Field '+(j+1)+' type')
-    for(const t of ['text','number','date','choice']){const o=node('option',t);o.value=t;type.append(o)}
+    for(const t of ['text','longtext','number','date','choice','boolean','email']){const o=node('option',t);o.value=t;type.append(o)}
     type.value=f.type;type.disabled=locked||j===0;type.onchange=()=>{f.type=type.value;if(f.type==='choice')f.options=['New','Done'];else delete f.options;dataEditor();update()};row.append(type)
     if(f.type==='choice')row.append(makeInput('Options (comma separated)',f.options.join(', '),v=>f.options=v.split(',').map(x=>x.trim()),280))
     row.append(action('Remove field',()=>c.fields.splice(j,1),locked||j===0||c.fields.length<=2));panel.append(row)
@@ -60,7 +60,7 @@ $('add-collection').onclick=()=>{if(spec.collections.length>=5||spec.automations
 function populate(){
  draft=StudioCore.draft(run);spec=structuredClone(draft.spec);dirty=false
  $('title').textContent=spec.name+' Studio';bind()
- keys.forEach(k=>$(k).value=draft.memory[k]);preview();check();metrics();history();controls()
+ const m=StudioCore.memory(draft.memory);gates=structuredClone(m.gates);experiments=structuredClone(m.experiments);keys.forEach(k=>$(k).value=m[k]);preview();check();metrics();history();launch();controls()
  if(draft.notice)msg(draft.notice)
 }
 function preview(){
@@ -74,6 +74,30 @@ function preview(){
 }
 function check(){const list=$('checks');list.replaceChildren();try{for(const c of StudioCore.checked(spec,run.id).checks)list.append(node('li',c));$('open').disabled=$('export').disabled=false}catch(e){list.append(node('li',e.message));$('open').disabled=$('export').disabled=true}}
 function metrics(){const e=$('economics');e.replaceChildren();try{const m=StudioCore.economics(memory()),money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2});for(const [name,value] of [['Estimated MRR',money(m.mrr)],['Monthly revenue minus costs',money(m.net)],['Visitor conversion',m.conversion===null?'—':m.conversion.toFixed(1)+'%'],['Break-even customers',m.breakEven??'—']]){const p=node('p',name+' · ');p.append(node('strong',String(value)));e.append(p)}}catch(e2){e.textContent=e2.message}}
+function launch(){
+ const box=$('gates');box.replaceChildren()
+ const count=()=>{$('gate-progress').textContent=StudioCore.gates.filter(([k])=>gates[k]).length+' / '+StudioCore.gates.length+' founder checks completed'}
+ const changed=()=>{dirty=true;controls();count()};count()
+ StudioCore.gates.forEach(([key,label])=>{const wrap=node('label',null,'gate'),input=node('input');input.type='checkbox';input.checked=!!gates[key];input.onchange=()=>{gates[key]=input.checked;changed()};wrap.append(input,node('span',label));box.append(wrap)})
+ const h=$('experiments');h.replaceChildren()
+ experiments.forEach((x,i)=>{
+  const card=node('article',null,'collection-editor');card.append(node('h3','Experiment '+(i+1)))
+  for(const [key,label,max] of [['date','Date',10],['hypothesis','Hypothesis',250],['metric','Success metric',180],['result','Observed result',500]]){
+   const wrap=node('label',label),input=node(key==='result'?'textarea':'input');if(key==='date')input.type='date';input.maxLength=max;input.value=x[key]||'';input.oninput=()=>{x[key]=input.value;changed()};wrap.append(input);card.append(wrap)
+  }
+  const status=node('label','Decision'),select=node('select')
+  for(const k of ['planned','running','validated','rejected','inconclusive']){const opt=node('option',k);opt.value=k;select.append(opt)}
+  select.value=x.status;select.onchange=()=>{x.status=select.value;changed()};status.append(select);card.append(status)
+  const remove=node('button','Remove experiment');remove.onclick=()=>{if(!confirm('Remove this experiment from the draft?'))return;experiments.splice(i,1);changed();launch()};card.append(remove);h.append(card)
+ })
+ $('add-experiment').disabled=experiments.length>=12
+ const evidence=$('evidence');evidence.replaceChildren()
+ const sources=[...new Map([...(run.sources||[]),...(run.web||[])].filter(s=>s&&typeof s.text==='string').map(s=>[s.id,s])).values()].slice(0,15)
+ for(const s of sources){const card=node('article',null,'collection-editor');card.append(node('strong',String(s.id||'Source')),node('p',s.text.slice(0,750),'muted'));try{const url=new URL(s.url);if(['https:','http:'].includes(url.protocol)&&!url.username&&!url.password){const link=node('a','Read original source ↗');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';card.append(link)}}catch{}evidence.append(card)}
+ if(!sources.length)evidence.append(node('p','No live evidence in this project. Record actual observations; do not treat assumptions as verified demand.','muted'))
+}
+$('add-experiment').onclick=()=>{if(experiments.length>=12)return;experiments.push({date:new Date().toISOString().slice(0,10),hypothesis:'',metric:'',status:'planned',result:''});dirty=true;controls();launch()}
+$('launch-export').onclick=()=>perform(()=>{const m=memory(),report={product:StudioCore.checked(spec,run.id).spec.name,recordedAt:new Date().toISOString(),manualChecks:StudioCore.gates.map(([key,label])=>({label,complete:m.gates[key]})),experiments:m.experiments,metrics:StudioCore.economics(m),launchPlan:spec.launch,disclaimer:'Founder-entered data and hypotheses, not independently verified.'};download('private-launch-readiness.json',JSON.stringify(report,null,2),'application/json')})
 function history(){const h=$('revisions');h.replaceChildren(node('p','Current revision '+draft.sequence,'muted'));for(const v of draft.history){const card=node('div',null,'version');card.append(node('strong','Revision '+v.sequence),node('p',v.spec.name+' · '+new Date(v.at).toLocaleString(),'muted'));const b=node('button','Restore draft');b.onclick=()=>perform(async()=>{if(dirty&&!confirm('Discard unsaved changes and restore this revision?'))return;if(local){run.studio=StudioCore.restore(run,v.sequence);persist()}else run=await request('runs/'+run.id+'/studio-restore',{rev:run.rev,updated:draft.updated||0,sequence:v.sequence});populate();msg('Revision restored as a new draft.')});card.append(b);h.append(card)}}
 function persist(){if(local)localStorage.setItem(storage(),JSON.stringify(run.studio))}
 async function perform(job){if(busy)return;busy=true;controls();try{await job()}catch(e){msg(e.message)}finally{busy=false;controls()}}

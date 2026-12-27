@@ -25,3 +25,13 @@ test('Generated runtime includes functional board, filtering and spreadsheet for
  assert.match(html,/Move /);assert.match(html,/replaceAll\('"','""'\)/)
  new (require('node:vm').Script)(html.split('<script>')[1].split('</script>')[0])
 })
+test('Founder launch checklist and experiment log are validated and technical checks reset after a product revision',()=>{
+ const r=original(),memory={gates:{workflow:true,mobile:true,interviews:true},experiments:[{date:'2026-12-27',hypothesis:'Users want a board',metric:'3 of 5 users request access',status:'validated',result:'4 of 5 users requested access'}]}
+ r.studio=S.save(r,{spec:r.venture,memory})
+ assert.equal(r.studio.memory.gates.workflow,true)
+ assert.equal(r.studio.memory.experiments.length,1)
+ r.studio=S.save(r,{spec:{...r.venture,name:'Revised'},memory:r.studio.memory})
+ assert.equal(r.studio.memory.gates.workflow,false);assert.equal(r.studio.memory.gates.interviews,true)
+ assert.throws(()=>S.memory({experiments:[{...memory.experiments[0],date:'2026-02-30'}]}))
+ assert.throws(()=>S.memory({experiments:[{...memory.experiments[0],result:''}]}))
+})

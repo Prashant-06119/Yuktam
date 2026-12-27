@@ -82,3 +82,17 @@ test('moves an existing text field first without changing field content or index
   assert.deepEqual(V.validate(normalizeCollections(raw)).collections[0],c)
   assert.equal(normalizeCollections({...raw,automations:[{}]}).collections[0].fields[0].type,c.fields[1].type)
 })
+
+test('Rich generated fields validate on both server and client, and enable calendar/analytics views',()=>{
+ const spec=V.sample(r)
+ spec.collections[0].fields.push({label:'Notes',type:'longtext'},{label:'Contact',type:'email'},{label:'Confirmed',type:'boolean'})
+ const checked=V.validate(spec),c=checked.collections[0],row=['Physics',30,'2026-12-27','Planned','Detailed notes','student@example.test',false]
+ assert.deepEqual(V.row(c,row),row)
+ assert.throws(()=>V.row(c,[...row.slice(0,-1),'false']))
+ assert.throws(()=>V.row(c,[...row.slice(0,5),'not an email',true]))
+ assert.throws(()=>V.row(c,[...row.slice(0,4),'a'.repeat(801),...row.slice(5)]))
+ assert.equal(V.qa(checked,'test').length,4)
+ const html=V.compile(checked,'test')
+ for(const k of ['calendar-toggle','analytics-toggle','record-calendar','record-analytics'])assert.match(html,new RegExp('id="'+k+'"'))
+ new Script(html.split('<script>')[1].split('</script>')[0])
+})
