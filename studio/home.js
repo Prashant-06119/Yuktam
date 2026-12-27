@@ -52,9 +52,9 @@ sample(0)
 })
 if(['#blueprint','#work','#quote','#services','#/projects','#/journal'].includes(location.hash))location.replace('/studio'+location.hash)
 fetch('/api/config').then(r=>r.json()).then(c=>{
-  byId('login').hidden=!c.cloud||!!c.email
-  byId('access').textContent=c.model?(c.cloud?'3 AI runs per day':'Connected models'):'Setup required'
-  byId('plan').textContent=!c.model?'The AI team needs a connected model provider. Try Starter while the operator configures access.':(c.cloud?'Sign in for a daily allowance. ':'Model usage is billed by your provider. ')+'Choose 5 or 12 roles, review the scope and save projects.'+(c.search?' Add a web search for source links.':'')
+  if(c.email){byId('login').textContent='Dashboard';byId('login').href='/dashboard'}
+  byId('access').textContent=c.model?(c.cloud?'3 AI runs per day':'Connected models'):'Coming soon'
+  byId('plan').textContent=!c.model?'The AI team is currently unavailable. Try the free planning tools and export a working prototype.':(c.cloud?'Sign in for a daily allowance. ':'Model usage is billed by your provider. ')+'Choose 5 or 12 roles, review the scope and save projects.'+(c.search?' Add a web search for source links.':'')
   if(c.monthlyPrice){
     byId('access').textContent='₹'+(c.monthlyPrice/100).toFixed(2)+' / month'
     byId('plan').textContent='Start with 3 AI runs a day. Upgrade through My account for 30 daily runs, billed monthly for up to 12 cycles. Cancel from your account.'

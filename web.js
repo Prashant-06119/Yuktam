@@ -26,7 +26,7 @@ function website(origin){
  }
  for(const item of ['ui.js','starter.js','builder.js','engine.js','style.css','index.html'])register(item==='index.html'?'/founder':'/'+item,path.join(__dirname,item))
  files.set('/workforce',files.get('/founder'))
- const paths=[...files].filter(([p,d])=>d.type==='text/html'&&p!=='/founder'&&p!=='/workforce'&&p!=='/studio').map(([p])=>p)
+ const paths=[...files].filter(([p,d])=>d.type==='text/html'&&p!=='/founder'&&p!=='/workforce'&&!['/studio','/login','/signup','/dashboard'].includes(p)).map(([p])=>p)
  const extra={
    '/robots.txt':['text/plain',origin?'User-agent: *\nDisallow: /api/\nDisallow: /founder\nDisallow: /workforce\nSitemap: '+origin+'/sitemap.xml':'User-agent: *\nDisallow: /'],
    '/sitemap.xml':['application/xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+paths.map(p=>'<url><loc>'+(origin||'http://127.0.0.1:4178')+encodeURI(p)+'</loc></url>').join('')+'</urlset>']

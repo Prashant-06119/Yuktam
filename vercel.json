@@ -1,0 +1,180 @@
+{
+  "framework": null,
+  "buildCommand": "node build-web.js",
+  "outputDirectory": "public",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "functions": {
+    "api/dispatch.js": {
+      "maxDuration": 180
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/dispatch?route=:path*"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/dispatch?route=health"
+    },
+    {
+      "source": "/ready",
+      "destination": "/api/dispatch?route=ready"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/concepts",
+      "destination": "/projects",
+      "permanent": true
+    },
+    {
+      "source": "/insights",
+      "destination": "/journal",
+      "permanent": true
+    },
+    {
+      "source": "/concepts/tutorloop",
+      "destination": "/projects/social-feed",
+      "permanent": true
+    },
+    {
+      "source": "/concepts/frameflow",
+      "destination": "/projects/frayme",
+      "permanent": true
+    },
+    {
+      "source": "/concepts/retrodesk",
+      "destination": "/projects/nostalgia-computer",
+      "permanent": true
+    },
+    {
+      "source": "/concepts/briefboard",
+      "destination": "/projects/canvas",
+      "permanent": true
+    },
+    {
+      "source": "/concepts/studypath",
+      "destination": "/projects/minimaze",
+      "permanent": true
+    },
+    {
+      "source": "/concepts/sunday-club",
+      "destination": "/projects/sunday-studio",
+      "permanent": true
+    },
+    {
+      "source": "/concepts/makerdesk",
+      "destination": "/projects/studio-mallow",
+      "permanent": true
+    },
+    {
+      "source": "/concepts/proofkit",
+      "destination": "/projects/folioir",
+      "permanent": true
+    },
+    {
+      "source": "/concepts/cupqueue",
+      "destination": "/projects/kopje",
+      "permanent": true
+    },
+    {
+      "source": "/concepts/cutlocal",
+      "destination": "/projects/corte",
+      "permanent": true
+    },
+    {
+      "source": "/concepts/siteledger",
+      "destination": "/projects/viga",
+      "permanent": true
+    },
+    {
+      "source": "/insights/give-your-ai-team-a-useful-brief",
+      "destination": "/journal/why-your-logo-doesn%E2%80%99t-need-to-explain-everything",
+      "permanent": true
+    },
+    {
+      "source": "/insights/what-belongs-in-a-first-release",
+      "destination": "/journal/our-favourite-framer-tricks-for-small-business-sites",
+      "permanent": true
+    },
+    {
+      "source": "/insights/test-demand-before-writing-code",
+      "destination": "/journal/packaging-people-keep-on-the-shelf",
+      "permanent": true
+    },
+    {
+      "source": "/insights/how-ai-agents-share-a-product-brief",
+      "destination": "/journal/what-a-brand-sprint-actually-looks-like",
+      "permanent": true
+    },
+    {
+      "source": "/insights/a-simple-test-for-a-startup-name",
+      "destination": "/journal/naming-your-business-without-losing-your-mind",
+      "permanent": true
+    },
+    {
+      "source": "/insights/launch-with-one-audience",
+      "destination": "/journal/the-case-for-a-slower-launch",
+      "permanent": true
+    },
+    {
+      "source": "/insights/design-a-clear-first-screen",
+      "destination": "/journal/how-many-colours-does-a-brand-really-need",
+      "permanent": true
+    },
+    {
+      "source": "/insights/write-a-homepage-for-one-decision",
+      "destination": "/journal/what-to-put-on-your-homepage",
+      "permanent": true
+    },
+    {
+      "source": "/insights/research-the-hidden-competitor",
+      "destination": "/journal/your-about-page-is-not-about-you",
+      "permanent": true
+    },
+    {
+      "source": "/insights/design-the-first-useful-minute",
+      "destination": "/journal/what-a-good-unboxing-feels-like",
+      "permanent": true
+    },
+    {
+      "source": "/insights/pick-a-pricing-hypothesis",
+      "destination": "/journal/lovely-packaging-on-a-small-budget",
+      "permanent": true
+    },
+    {
+      "source": "/insights/review-an-ai-built-prototype",
+      "destination": "/journal/how-to-give-feedback-your-designer-can-use",
+      "permanent": true
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
+      ]
+    }
+  ]
+}

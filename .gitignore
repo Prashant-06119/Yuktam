@@ -13,3 +13,6 @@ __pycache__/
 *.pem
 *.key
 backups/
+
+public/
+.vercel/

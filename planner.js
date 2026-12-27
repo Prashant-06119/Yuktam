@@ -20,7 +20,7 @@ function validCitations(answer,role,sources) {
   const refs = [...JSON.stringify(answer??'').matchAll(/\[(S\d+)\]/g)]
   return refs.every(m=>ids.has(m[1])) && (role!=='market'||!sources.length||refs.length>0)
 }
-async function execute(r,{signal,routes,env,factory,checkpoint}) {
+async function execute(r,{signal,routes,env,factory,checkpoint,single=false}) {
   const plan = r.plan
   plan.status = 'running'
   plan.error = ''
@@ -56,6 +56,7 @@ async function execute(r,{signal,routes,env,factory,checkpoint}) {
     r.status=plan.status
     r.error=plan.error
     checkpoint()
+    if(single)break
   }
 }
 module.exports={attach,execute,snapshot,limit,validCitations}

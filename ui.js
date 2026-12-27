@@ -71,7 +71,7 @@ function mode(){
 function settings(){
   popup('Execution mode',el('strong','Offline tools'),el('p','Deterministic planning tools. The last 30 runs stay in this browser when local storage is available. No language model is used.'),
     button('Use offline tools',()=>{useModel=false;selectPath(false);dialog.close();if(current)edit(current.brief)},'outline'),
-    el('p',config.model?'Model available — '+config.model+' at '+config.provider+'. Matched notes, your idea, assumptions and earlier outputs are shared with that provider. Up to 12 calls for Quick plan or 36 for Workforce, including fallback and the optional developer. Model runs are saved on the server and synced to Supabase in account mode. Tavily search is opt-in.':'Set a provider key and matching model ID in .env and run npm start. Open /founder through the server. Standalone HTML supports offline tools only.'))
+    el('p',config.model?'Model available — '+config.model+' at '+config.provider+'. Matched notes, your idea, assumptions and earlier outputs are shared with that provider. Up to 12 calls for Quick plan or 36 for Workforce, including fallback and the optional developer. Model runs are saved on the server and synced to Supabase in account mode. Tavily search is opt-in.':config.serverless?'AI access is currently unavailable. Use the free Quick plan to prepare a pilot and download a working tracker.':'Set a provider key and matching model ID in .env and run npm start. Open /founder through the server. Standalone HTML supports offline tools only.'))
   if(config.cloud&&!config.email)$('dialogBody').append(button('Sign in',account,'primary'))
   else if(config.model)$('dialogBody').append(button('Enable model calls',()=>{useModel=true;mode();dialog.close();if(current)edit(current.brief)},'primary'))
 }
@@ -195,11 +195,13 @@ function show(r){
   clearTimeout(poll)
   if(current?.id!==r.id||r.steps.length!==current.steps.length)selected=Math.max(0,r.steps.length-1)
   full=!!r.plan;current=r;mode();render()
-  if(r.status==='running'&&r.mode!=='Offline')poll=setTimeout(()=>invoke(()=>loadRun(r.id)),800)
+  if(r.status==='running'&&r.mode!=='Offline')poll=setTimeout(()=>invoke(()=>loadRun(r.id)),r.busyUntil?4000:800)
 }
 async function loadRun(id){
-  const r=await api('runs/'+id)
-  if(current?.id===id&&current.status==='running')show(r)
+  const previous=current
+  const advance=config.serverless&&previous?.id===id&&previous.status==='running'&&!(previous.busyUntil>Date.now())
+  const r=advance?await api('runs/'+id+'/advance','POST',{rev:previous.rev}):await api('runs/'+id)
+  if(current===previous&&current?.id===id&&current.status==='running')show(r)
 }
 async function localRun(r){
   r.status='running';r.error=''
@@ -229,6 +231,10 @@ $('history').onclick=()=>invoke(async()=>{
   const data=config.token&&(!config.cloud||config.email)?await api('runs'):[]
   const list=[...cache,...(data.list||data)].sort((a,b)=>b.created-a.created)
   popup('Projects',el('p',data.warning?'Sync unavailable. Showing cached runs.':list.length?'Recent runs':'Your first completed brief will appear here.'))
+  if(location.protocol!=='file:'){
+    const link=el('a','View dashboard ↗','source')
+    link.href='/dashboard';$('dialogBody').append(link)
+  }
   for(const r of list){
     const item=el('div',null,'history')
     const open=button('',()=>{dialog.close();useModel=r.mode!=='Offline';mode();show(r)})
@@ -317,6 +323,7 @@ function account(){
   }
   if(config.admin)box.append(button('Service overview',async()=>{
     const stats=await api('admin')
+    if(stats.day)return popup('Service overview',el('p','UTC day '+stats.day),el('p',stats.users+' active founders · '+stats.events.started+' of '+stats.dailyLimit+' starts'))
     popup('Service overview',el('p',stats.users+' project owners · '+stats.active+' running · '+stats.unsynced+' sync failures'),el('strong','Last 24 hours'),...Object.entries(stats.events).map(([k,n])=>el('p',k+' · '+n)),el('p','Site limit · '+stats.dailyLimit+' starts per UTC day'))
   },'outline'))
   box.append(button('Sign out',async()=>{await api('auth/logout','POST');location.reload()},'outline'))
@@ -342,6 +349,11 @@ else api('config').then(c=>{
   connect(c)
   if(location.hash==='#signin'&&c.cloud&&!c.email)account()
   if(location.hash==='#example')$('example').click()
+  const id=location.hash.match(/^#project=([0-9a-f-]{36})$/i)?.[1]
+  if(id)invoke(async()=>{
+    const r=cache.find(x=>x.id===id)||await api('runs/'+id)
+    useModel=r.mode!=='Offline';show(r)
+  })
 }).catch(()=>{$('privacy').textContent='Server unavailable. Offline tools only.'})
 
 try{
