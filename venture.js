@@ -8,8 +8,8 @@ const Venture=(()=>{
   const arr=(items)=>({type:'array',items})
   const schema=obj({
     name:txt,headline:txt,description:txt,theme:{type:'string',enum:['ocean','jade','orchid','sunset']},
-    features:arr(obj({title:txt,description:txt})),
-    collections:arr(obj({name:txt,singular:txt,fields:arr(obj({label:txt,type:{type:'string',enum:['text','number','date','choice']},options:arr(txt)}))})),
+    features:{...arr(obj({title:txt,description:txt})),minItems:3,maxItems:3},
+    collections:{...arr(obj({name:txt,singular:txt,fields:{...arr(obj({label:txt,type:{type:'string',enum:['text','number','date','choice']},options:arr(txt)})),minItems:2,maxItems:8}})),minItems:1,maxItems:5},
     launch:obj({positioning:txt,channel:txt,experiment:txt,metric:txt,next:txt})
   })
   const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k)

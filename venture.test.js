@@ -62,3 +62,14 @@ test('native product schema requires the complete top-level shape',()=>{
   assert.equal(V.schema.additionalProperties,false)
   assert.throws(()=>V.validate({...V.sample(r),features:[]}),/Exactly three/)
 })
+
+test('missing feature display cards are filled exclusively with runtime capabilities',()=>{
+  const {normalizeFeatureCards}=require('./venture-service')
+  const spec=V.sample(r)
+  const reduced={...spec,features:spec.features.slice(0,1)}
+  const normalized=V.validate(normalizeFeatureCards(reduced))
+  assert.equal(normalized.features.length,3)
+  assert.deepEqual(normalized.collections,spec.collections)
+  assert.deepEqual(normalized.features[0],spec.features[0])
+  assert.throws(()=>V.validate(normalizeFeatureCards({...reduced,collections:[]})))
+})

@@ -8,6 +8,18 @@ function queueVenture(r){
 // Never persist provider messages or raw model content. Only expose known local validation messages.
 const issues=new Set(['Invalid product definition.','Choose a valid product theme.','Choose one to five collections.','Exactly three features are required.','Choose two to eight useful fields, with a text field first.','Unsupported field.','Choose two to five options.','Names must be distinct.','Use short plain text.','Choose up to three automation rules.','Invalid record automation.','Invalid automation value.','Incompatible automation fields.','Missing automation value.','Invalid automation text.'])
 function safeIssue(error){return issues.has(error?.message)?error.message:error instanceof SyntaxError?'Malformed JSON or compiled output.':'Product schema or quality check failed.'}
+function normalizeFeatureCards(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw)||!Array.isArray(raw.features)||!Array.isArray(raw.collections)||!raw.collections.length)return raw
+  const features=raw.features.slice(0,3)
+  // Fill missing display cards with truthful capabilities of the actual record runtime, not invented AI output.
+  const runtime=[
+    {title:'Record management',description:'Add, edit and delete records in your workspace.'},
+    {title:'Find your records',description:'Search your saved records by their field values.'},
+    {title:'Workspace overview',description:'See record counts across your collections.'}
+  ]
+  for(const card of runtime)if(features.length<3&&!features.some(f=>f?.title===card.title))features.push(card)
+  return {...raw,features}
+}
 async function buildVenture(r,ask,signal){
   const context={idea:r.brief.idea,audience:r.brief.audience,price:r.brief.price,scope:r.plan?.outputs?.product||r.steps[1],design:r.plan?.outputs?.design,developer:r.plan?.outputs?.developer,marketing:r.plan?.outputs?.marketing,growth:r.plan?.outputs?.growth}
   let error
@@ -15,7 +27,7 @@ async function buildVenture(r,ask,signal){
     try{
       const raw=await ask(7,{...context,correction:pass?'Previous definition failed validation: '+safeIssue(error)+' Return the complete object, not a partial correction.':''})
       if(signal.aborted||r.status==='cancelled')return
-      const spec=Venture.validate(raw),checks=Venture.qa(spec,r.id)
+      const spec=Venture.validate(normalizeFeatureCards(raw)),checks=Venture.qa(spec,r.id)
       new Script(Venture.compile(spec,r.id).split('<script>')[1].split('</script>')[0])
       r.venture=spec;r.ventureChecks=[...checks,'Compiled JavaScript syntax'];r.ventureBuilding=false;r.status='complete';r.error=''
       return
@@ -23,4 +35,4 @@ async function buildVenture(r,ask,signal){
   }
   throw error||Error('Product build failed.')
 }
-module.exports={queueVenture,buildVenture}
+module.exports={queueVenture,buildVenture,normalizeFeatureCards}
