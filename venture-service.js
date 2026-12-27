@@ -5,18 +5,21 @@ function queueVenture(r){
   if(r.status!=='complete'||!r.ventureAuto||r.venture)return false
   r.ventureBuilding=true;r.status='running';return true
 }
+// Never persist provider messages or raw model content. Only expose known local validation messages.
+const issues=new Set(['Invalid product definition.','Choose two to eight useful fields, with a text field first.','Unsupported field.','Choose two to five options.','Names must be distinct.','Use short plain text.','Choose up to three automation rules.','Invalid record automation.','Invalid automation value.','Incompatible automation fields.','Missing automation value.','Invalid automation text.'])
+function safeIssue(error){return issues.has(error?.message)?error.message:error instanceof SyntaxError?'Malformed JSON or compiled output.':'Product schema or quality check failed.'}
 async function buildVenture(r,ask,signal){
   const context={idea:r.brief.idea,audience:r.brief.audience,price:r.brief.price,scope:r.plan?.outputs?.product||r.steps[1],design:r.plan?.outputs?.design,developer:r.plan?.outputs?.developer,marketing:r.plan?.outputs?.marketing,growth:r.plan?.outputs?.growth}
   let error
   for(let pass=0;pass<2;pass++){
     try{
-      const raw=await ask(7,{...context,correction:pass?'Previous definition failed validation. Return the exact requested JSON shape.':''})
+      const raw=await ask(7,{...context,correction:pass?'Previous definition failed validation: '+safeIssue(error)+' Return the complete object, not a partial correction.':''})
       if(signal.aborted||r.status==='cancelled')return
       const spec=Venture.validate(raw),checks=Venture.qa(spec,r.id)
       new Script(Venture.compile(spec,r.id).split('<script>')[1].split('</script>')[0])
       r.venture=spec;r.ventureChecks=[...checks,'Compiled JavaScript syntax'];r.ventureBuilding=false;r.status='complete';r.error=''
       return
-    }catch(e){error=e;if(signal.aborted||r.status==='cancelled')return;if(/budget/i.test(e.message))break}
+    }catch(e){error=e;if(r.usage?.length)r.usage.at(-1).validation=safeIssue(e);if(signal.aborted||r.status==='cancelled')return;if(/budget/i.test(e.message))break}
   }
   throw error||Error('Product build failed.')
 }

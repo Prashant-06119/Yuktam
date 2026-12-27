@@ -35,7 +35,7 @@ test('Approved build retries a malformed model definition and publishes only che
   const run=structuredClone(r)
   assert.ok(queueVenture(run))
   let attempts=0
-  await buildVenture(run,async(i,ctx)=>{assert.equal(i,7);return ++attempts===1?{}:V.sample(run)},new AbortController().signal)
+  await buildVenture(run,async(i,ctx)=>{assert.equal(i,7);if(attempts===1)assert.match(ctx.correction,/Invalid product definition/);return ++attempts===1?{}:V.sample(run)},new AbortController().signal)
   assert.equal(attempts,2)
   assert.equal(run.status,'complete')
   assert.ok(run.ventureChecks.length===5)
