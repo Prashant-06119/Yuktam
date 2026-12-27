@@ -35,7 +35,7 @@ test('Approved build retries a malformed model definition and publishes only che
   const run=structuredClone(r)
   assert.ok(queueVenture(run))
   let attempts=0
-  await buildVenture(run,async(i,ctx)=>{assert.equal(i,7);if(attempts===1)assert.match(ctx.correction,/Invalid product definition/);return ++attempts===1?{}:V.sample(run)},new AbortController().signal)
+  await buildVenture(run,async(i,ctx)=>{assert.equal(i,7);if(attempts===1)assert.match(ctx.correction,/Choose a valid product theme/);return ++attempts===1?{}:V.sample(run)},new AbortController().signal)
   assert.equal(attempts,2)
   assert.equal(run.status,'complete')
   assert.ok(run.ventureChecks.length===5)
@@ -55,4 +55,10 @@ test('Declared automations are checked, apply atomically and never fire on uncha
   assert.equal(first[1][0].values[0],'Physics')
   assert.equal(V.applyChange(spec,first,0,'edit','session',['Physics',60,'2026-12-27','Completed'],()=> 'second')[1].length,1)
   assert.throws(()=>V.validate({...spec,automations:[{source:0,field:3,equals:'Completed',target:1,values:[{copy:1},{copy:2},{value:'Ready'}]}]}))
+})
+
+test('native product schema requires the complete top-level shape',()=>{
+  assert.deepEqual(V.schema.required,['name','headline','description','theme','features','collections','launch'])
+  assert.equal(V.schema.additionalProperties,false)
+  assert.throws(()=>V.validate({...V.sample(r),features:[]}),/Exactly three/)
 })

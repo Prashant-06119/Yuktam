@@ -6,7 +6,7 @@ function queueVenture(r){
   r.ventureBuilding=true;r.status='running';return true
 }
 // Never persist provider messages or raw model content. Only expose known local validation messages.
-const issues=new Set(['Invalid product definition.','Choose two to eight useful fields, with a text field first.','Unsupported field.','Choose two to five options.','Names must be distinct.','Use short plain text.','Choose up to three automation rules.','Invalid record automation.','Invalid automation value.','Incompatible automation fields.','Missing automation value.','Invalid automation text.'])
+const issues=new Set(['Invalid product definition.','Choose a valid product theme.','Choose one to five collections.','Exactly three features are required.','Choose two to eight useful fields, with a text field first.','Unsupported field.','Choose two to five options.','Names must be distinct.','Use short plain text.','Choose up to three automation rules.','Invalid record automation.','Invalid automation value.','Incompatible automation fields.','Missing automation value.','Invalid automation text.'])
 function safeIssue(error){return issues.has(error?.message)?error.message:error instanceof SyntaxError?'Malformed JSON or compiled output.':'Product schema or quality check failed.'}
 async function buildVenture(r,ask,signal){
   const context={idea:r.brief.idea,audience:r.brief.audience,price:r.brief.price,scope:r.plan?.outputs?.product||r.steps[1],design:r.plan?.outputs?.design,developer:r.plan?.outputs?.developer,marketing:r.plan?.outputs?.marketing,growth:r.plan?.outputs?.growth}
