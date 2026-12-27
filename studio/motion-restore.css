@@ -163,3 +163,8 @@ html.lenis,html.lenis body{height:auto}
  .reel-preview{position:relative;top:auto;bottom:auto;left:auto;width:100%;height:auto;aspect-ratio:16/9;transform:none;order:2}
 }
 .reel-preview .reel-play:hover,.reel-preview .reel-play:focus-visible{transform:translate(-50%,-50%)}
+/* Keep tone overlays inside their own section; a static final CTA otherwise
+   anchors its pseudo-element to the initial viewport and dims the showreel. */
+.landing .final-cta{position:relative}
+.reel-preview video{filter:brightness(1.18)}
+.reel-preview.is-expanded video{filter:none}
