@@ -1,14 +1,21 @@
 'use strict'
 // A request completes at most one role. PostgreSQL owns the durable state.
-const {randomUUID}=require('node:crypto')
+const {randomUUID,timingSafeEqual}=require('node:crypto')
 const {request,fail,safeId,supabase}=require('../cloud')
 const F=require('../engine'), P=require('../providers'), W=require('../workforce')
 const planner=require('../planner'), B=require('../builder')
 const {generate}=require('../server')
 const {buildVenture,queueVenture}=require('../venture-service')
+const products=require('../hosted-products').service
+const Venture=require('../venture')
 const list=s=>(s||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean)
 const token='founder-v1'
-const cookie='__Host-yk'
+const cookie='__Host-yk',productCookie='__Host-ykp'
+const workerEnabled=env=>typeof env.WORKER_SECRET==='string'&&/^[a-f0-9]{64}$/.test(env.WORKER_SECRET)
+function authorizedWorker(req,env){
+  const value=req.headers.authorization
+  return workerEnabled(env)&&typeof value==='string'&&/^Bearer [a-f0-9]{64}$/.test(value)&&timingSafeEqual(Buffer.from(value),Buffer.from('Bearer '+env.WORKER_SECRET))
+}
 const day=()=>new Date().toISOString().slice(0,10)
 function settings(env){
   const routes=P.routes(env).filter(p=>p.provider!=='OLLAMA')
@@ -72,6 +79,38 @@ async function step(r,env,routes){
     return ask(i,ctx)
   })
 }
+// Both the live client and the durable scheduler use the same compare-and-swap lease.
+async function advanceOnce(r,env,routes,patch){
+  if(r.status!=='running'||r.busyUntil>Date.now())return false
+  if(r.busyUntil){
+    r.status='failed';r.error='Interrupted. Check usage before retrying.';delete r.busyUntil
+    return true
+  }
+  if(r.usage.length>=planner.limit(r)){r.status='failed';r.error='Project call budget reached.';return true}
+  r.busyUntil=Date.now()+175000
+  const start=r.usage.length,reserved=Math.min(2*routes.length,planner.limit(r)-start)
+  for(let i=0;i<reserved;i++)r.usage.push({role:r.steps.length,provider:'Interrupted',model:'unknown',input:null,output:null,usd:null})
+  if(!await patch())return false
+  r.usage.length=start
+  try{await step(r,env,routes)}catch{r.status='failed';r.error='Unable to finish this step. Check model access and JSON support.'}
+  delete r.busyUntil
+  if(r.status==='running'&&r.usage.length>=planner.limit(r)){r.status='failed';r.error='Project call budget reached.'}
+  return true
+}
+function patcher(rest,path,r){
+  return async()=>{
+    const previous=r.rev;r.rev=randomUUID()
+    return (await rest(path+'&body->>rev=eq.'+previous+'&select=id','PATCH',{body:r})).length===1
+  }
+}
+async function runWorker(rest,routes,env){
+  if(!routes.length)return {processed:false}
+  const job=(await rest('rpc/yuktam_next_work','POST',{}))[0]
+  if(!job||!safeId(job.owner)||!safeId(job.id)||!safeId(job.body?.rev)||job.body.background!==true)return {processed:false}
+  const r=job.body,path='yuktam_runs?owner=eq.'+job.owner+'&id=eq.'+job.id,patch=patcher(rest,path,r)
+  if(!await advanceOnce(r,env,routes,patch))return {processed:false}
+  return {processed:await patch()}
+}
 async function handler(req,res,env){
   res.setHeader('Cache-Control','private, no-store')
   res.setHeader('Content-Type','application/json; charset=utf-8')
@@ -80,17 +119,55 @@ async function handler(req,res,env){
     const url=new URL(req.url,'https://local.invalid')
     const route=String(req.query?.route||url.searchParams.get('route')||url.pathname.replace(/^\/api\//,'')).replace(/^\//,'')
     const get=req.method==='GET',post=req.method==='POST'
-    if(get&&route==='health')return send({ok:true,service:'Yuktam',version:'0.5.1'})
+    if(get&&route==='health')return send({ok:true,service:'Yuktam',version:'0.6.0'})
     if(!get&&!post&&req.method!=='DELETE')fail('Method refused.',405)
     const origin='https://'+req.headers.host
     if(req.headers.origin&&req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site')fail('Origin refused.',403)
-    if(!get&&route!=='billing/webhook'&&(req.headers.origin!==origin||req.headers['x-founder']!==token))fail('Reload and retry.',403)
+    if(!get&&!['billing/webhook','worker'].includes(route)&&(req.headers.origin!==origin||req.headers['x-founder']!==token))fail('Reload and retry.',403)
     const {routes,rest,auth,cloud,cap,permitted}=settings(env)
     const billing=require('../sandbox-billing')(env,rest)
+    const hosted=products(rest)
+    if(route==='worker'){
+      if(!post||!authorizedWorker(req,env))fail('Access denied.',403)
+      if(!cloud)return send({processed:false})
+      return send(await runWorker(rest,routes,env))
+    }
+    // A customer's login uses a separate session cookie from the Founder account.
+    const getCookie=name=>req.headers.cookie?.split(/;\s*/).find(x=>x.startsWith(name+'='))?.slice(name.length+1)
+    const setCookie=(name,value,seconds)=>res.setHeader('Set-Cookie',name+'='+value+'; Max-Age='+seconds+'; Path=/; HttpOnly; Secure; SameSite=Strict')
+    const am=route.match(/^apps\/([\da-f-]+)(?:\/(records|feedback|auth\/(?:login|signup|logout)))?$/)
+    if(am){
+      if(!cloud)fail('Hosted products are unavailable.',503)
+      const [,id,action]=am
+      const product=await hosted.product(id),access=getCookie(productCookie)
+      if(!action&&get)return send(product)
+      if(action?.startsWith('auth/')&&post){
+        const verb=action.split('/')[1]
+        if(verb==='logout'){
+          setCookie(productCookie,'',0)
+          if(access)await auth('logout?scope=local',access).catch(()=>{})
+          return send({ok:true})
+        }
+        const {email,password}=await getBody(req,2048)
+        if(typeof email!=='string'||!/^\S+@\S+\.\S+$/.test(email)||typeof password!=='string'||password.length<8||password.length>200)fail('Check your email and password.')
+        const result=await auth(verb==='signup'?'signup':'token?grant_type=password',null,{email,password}).catch(e=>fail(e.status===429?'Too many attempts. Please wait.':'Check credentials or email confirmation.',e.status===429?429:401))
+        if(verb==='signup'&&!result.access_token)return send({confirm:true})
+        if(!safeId(result.user?.id)||!result.access_token)fail('Sign in failed.',401)
+        setCookie(productCookie,result.access_token,Math.min(3600,Number(result.expires_in)||3600))
+        return send({ok:true})
+      }
+      if(!['records','feedback'].includes(action)||!get&&!post)fail('Invalid request.',405)
+      let user
+      if(access)try{user=await auth('user',access)}catch(e){if(![400,401,403].includes(e.status))throw e}
+      if(!safeId(user?.id)){setCookie(productCookie,'',0);fail('Sign in to your product workspace.',401)}
+      if(action==='feedback')return send(get?{feedback:await hosted.feedback(product,user.id)}:{feedback:await hosted.share(product,user.id,await getBody(req,2048))})
+      if(get)return send(await hosted.read(product,user.id))
+      return send(await hosted.change(product,user.id,await getBody(req,4096)))
+    }
     if(post&&route==='billing/webhook'&&cloud)return send(await billing.webhook(req))
     if(get&&route==='ready'){
       let database=false
-      if(cloud)try{await rest('yuktam_daily?select=used&limit=0');await rest('yuktam_runs?select=id&limit=0');database=true}catch{}
+      if(cloud)try{await rest('yuktam_daily?select=used&limit=0');await rest('yuktam_runs?select=id&limit=0');await rest('yuktam_products?select=id&limit=0');database=true}catch{}
       const ok=database&&routes.length>0
       return send({ok,accounts:cloud,database,modelConfigured:routes.length>0},ok?200:503)
     }
@@ -124,7 +201,7 @@ async function handler(req,res,env){
       let used=0,available=cloud&&routes.length>0
       if(owner)try{used=(await rest('yuktam_daily?'+scope+'&day=eq.'+day()+'&select=used'))[0]?.used||0}catch{available=false}
       return send({token,cloud,serverless:true,admin,profile:owner,email:user?.email,model:available?'Role router':null,
-        provider:available?routes.map(p=>p.provider).join(' / '):'',search:available&&!!env.TAVILY_API_KEY,lab:false,
+        provider:available?routes.map(p=>p.provider).join(' / '):'',background:available&&workerEnabled(env),hosted:cloud,search:available&&!!env.TAVILY_API_KEY,lab:false,
         billing:owner?await billing.account(owner,used):null})
     }
     if(!owner)fail('Please sign in.',401)
@@ -142,55 +219,62 @@ async function handler(req,res,env){
       const items=await rest('yuktam_runs?'+scope+'&select=body&order=created_at.desc&limit=30')
       return send({list:items.map(x=>x.body),warning:false})
     }
+    if(route==='runs/import'&&post){
+      const b=await getBody(req)
+      if(!safeId(b.id))fail('Invalid project ID.')
+      let r
+      try{
+        r=F.create(b.brief,'Hosted template')
+        r.id=b.id;r.venture=Venture.validate(b.venture);r.ventureChecks=Venture.qa(r.venture,r.id)
+      }catch{fail('Check the product and project brief.')}
+      Object.assign(r,{status:'complete',rev:randomUUID(),sync:'synced'})
+      if(await rest('rpc/yuktam_import','POST',{p_owner:owner,p_run:r})!==true)fail('At most five template imports per account.',429)
+      return send((await rest('yuktam_runs?'+scope+'&id=eq.'+r.id+'&select=body'))[0]?.body||r,201)
+    }
     if(route==='runs'&&post){
       if(!routes.length)fail('AI is unavailable.',503)
       const b=await getBody(req)
       let run
       try{run=F.create(b,'Cloud AI')}catch{fail('Check the brief, audience and costs.')}
       if(b.workforce===true)planner.attach(run)
-      Object.assign(run,{ventureAuto:b.ventureAuto===true&&!!run.plan,search:!!env.TAVILY_API_KEY&&b.search===true,rev:randomUUID(),sync:'synced'})
+      Object.assign(run,{ventureAuto:b.ventureAuto===true&&!!run.plan,background:b.background===true&&workerEnabled(env),search:!!env.TAVILY_API_KEY&&b.search===true,rev:randomUUID(),sync:'synced'})
       if(await rest('rpc/yuktam_start','POST',{p_owner:owner,p_run:run,p_max:cap,p_sandbox:billing.enabled})!==true)fail('Daily AI run limit reached. Resets at midnight UTC.',429)
       return send(run,201)
     }
-    const match=route.match(/^runs\/([\da-f-]+)(?:\/(advance|cancel|approve|build|venture|retry))?$/)
+    const match=route.match(/^runs\/([\da-f-]+)(?:\/(advance|cancel|approve|build|venture|retry|publication|publish|pause|feedback))?$/)
     if(!match||!safeId(match[1]))fail('Unknown route.',404)
     const [,id,action]=match
     const path='yuktam_runs?'+scope+'&id=eq.'+id
-    if(req.method==='DELETE'&&!action){await rest(path,'DELETE');return send({deleted:true})}
+    if(req.method==='DELETE'&&!action){
+      if(await hosted.own(owner,id))fail('This project has hosted customer workspaces. Pause publishing rather than deleting it.',409)
+      await rest(path,'DELETE');return send({deleted:true})
+    }
     const r=(await rest(path+'&select=body'))[0]?.body
     if(!r)fail('Project unavailable.',404)
+    if(action==='feedback'&&get)return send({feedback:await hosted.founderFeedback(owner,id)})
+    if(action==='publication'&&get)return send({publication:await hosted.status(owner,id)})
+    if(action==='publish'&&post){
+      if((await getBody(req)).confirm!==true)fail('Confirm publishing the reviewed product.',400)
+      return send({publication:await hosted.publish(owner,r)})
+    }
+    if(action==='pause'&&post)return send({publication:await hosted.pause(owner,id)})
     if(get)return send(r)
     if(!post||!action)fail('Invalid action.',405)
     if(!safeId(r.rev))fail('Open the original server to continue this legacy project.',409)
-    const patch=async()=>{
-      const previous=r.rev
-      r.rev=randomUUID()
-      const result=await rest(path+'&body->>rev=eq.'+previous+'&select=id','PATCH',{body:r})
-      return result.length===1
-    }
-    if(action==='cancel'&&r.status==='running'){
+    const patch=patcher(rest,path,r)
+    if(action==='cancel'&&['running','review'].includes(r.status)){
       r.status='cancelled';delete r.busyUntil
       if(r.plan)r.plan.status='cancelled'
     }else{
       if(!routes.length)fail('AI is unavailable.',503)
-      if(r.usage.length>=planner.limit(r)&&!r.busyUntil)fail('Project budget reached.',409)
+      if(action!=='advance'&&r.usage.length>=planner.limit(r)&&!r.busyUntil)fail('Project budget reached.',409)
       if(action==='advance'&&r.status==='running'){
         const input=await getBody(req)
         if(input.rev!==r.rev||r.busyUntil>Date.now())return send(r)
-        if(r.busyUntil){
-          r.status='failed';r.error='Interrupted. Check usage before retrying.';delete r.busyUntil
-          if(r.status==='running'&&r.usage.length>=planner.limit(r)){r.status='failed';r.error='Project call budget reached.'}
-        }else{
-          r.busyUntil=Date.now()+175000
-          // Persist a conservative reservation before sending data to any model.
-          const start=r.usage.length
-          const reserved=Math.min(2*routes.length,planner.limit(r)-start)
-          for(let i=0;i<reserved;i++)r.usage.push({role:r.steps.length,provider:'Interrupted',model:'unknown',input:null,output:null,usd:null})
-          if(!await patch())fail('Project changed. Reopen it in Projects.',409)
-          r.usage.length=start
-          try{await step(r,env,routes)}catch{r.status='failed';r.error='Unable to finish this step. Check model access and JSON support.'}
-          delete r.busyUntil
-          if(r.status==='running'&&r.usage.length>=planner.limit(r)){r.status='failed';r.error='Project call budget reached.'}
+        if(!await advanceOnce(r,env,routes,patch)){
+          const latest=(await rest(path+'&select=body'))[0]?.body
+          if(latest)return send(latest)
+          fail('Project unavailable.',404)
         }
       }else if(action==='approve'&&r.status==='review'){
         if(r.plan)W.approve(r.plan)

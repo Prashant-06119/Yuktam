@@ -8,25 +8,69 @@ const F=require('./engine')
 const brief={idea:'Help students finish study sessions',audience:'Indian students',notes:'',price:149,cost:35,fixed:4000}
 const env={SUPABASE_URL:'https://test.supabase.co',SUPABASE_PUBLISHABLE_KEY:'test-public',SUPABASE_SECRET_KEY:'test-private',NVIDIA_API_KEY:'test-model',NVIDIA_MODEL:'fixture',BETA_EMAILS:'founder@example.org,other@example.org'}
 const ids=['aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb']
-async function call(route,body,session='',settings=env,origin='https://app.test',method=body?'POST':'GET'){
+async function call(route,body,session='',settings=env,origin='https://app.test',method=body?'POST':'GET',authorization){
   const headers={}
   let data
   const res={setHeader:(k,v)=>{headers[k]=v},end:v=>{data=JSON.parse(v)}}
-  await handler({url:'/api/dispatch?route='+route,headers:{host:'app.test',origin,'x-founder':'founder-v1',cookie:session},method,body:structuredClone(body)},res,settings)
+  await handler({url:'/api/dispatch?route='+route,headers:{host:'app.test',origin,'x-founder':'founder-v1',cookie:session,authorization},method,body:structuredClone(body)},res,settings)
   return {data,status:res.statusCode,headers}
 }
 function fixture(t){
   const prev=global.fetch
   t.after(()=>{global.fetch=prev})
-  const store=new Map()
+  const store=new Map(),apps=new Map(),workspaces=new Map(),feedback=new Map()
   global.fetch=async(url,o)=>{
     const u=new URL(url),q=u.searchParams,b=o.body&&JSON.parse(o.body)
-    if(u.pathname==='/auth/v1/token')return Response.json({user:{id:ids[0],email:b.email},access_token:'access',expires_in:3600})
+    if(u.pathname==='/auth/v1/token')return Response.json({user:{id:ids[0],email:b.email},access_token:b.email==='other@example.org'?'other':'access',expires_in:3600})
     if(u.pathname==='/auth/v1/user'){
       const other=o.headers.Authorization==='Bearer other'
       return Response.json({id:ids[+other],email:other?'other@example.org':'founder@example.org'})
     }
     if(u.pathname.endsWith('/yuktam_daily'))return Response.json([])
+    if(u.pathname.endsWith('/yuktam_import')){
+      if(!store.has(b.p_run.id))store.set(b.p_run.id,{owner:b.p_owner,body:b.p_run})
+      return Response.json(true)
+    }
+    if(u.pathname.endsWith('/yuktam_next_work')){
+      const r=[...store.values()].find(x=>x.body.background&&x.body.status==='running'&&!(x.body.busyUntil>Date.now()))
+      return Response.json(r?[{owner:r.owner,id:r.body.id,body:r.body}]:[])
+    }
+    if(u.pathname.endsWith('/yuktam_publish')){
+      const existing=[...apps.values()].find(x=>x.owner===b.p_owner&&x.run_id===b.p_run)
+      if(existing){existing.active=true;return Response.json(existing.id)}
+      if(![...store.values()].some(x=>x.owner===b.p_owner&&x.body.id===b.p_run&&x.body.venture&&x.body.status==='complete'))return Response.json(null)
+      apps.set(b.p_id,{id:b.p_id,owner:b.p_owner,run_id:b.p_run,spec:b.p_spec,active:true,created_at:new Date().toISOString()})
+      return Response.json(b.p_id)
+    }
+    if(u.pathname.endsWith('/yuktam_products')){
+      const matches=[...apps.values()].filter(x=>(!q.has('id')||q.get('id')==='eq.'+x.id)&&(!q.has('owner')||q.get('owner')==='eq.'+x.owner)&&(!q.has('run_id')||q.get('run_id')==='eq.'+x.run_id)&&(!q.has('active')||q.get('active')==='eq.'+x.active))
+      if(o.method==='PATCH')matches.forEach(x=>Object.assign(x,b))
+      return Response.json(matches)
+    }
+    if(u.pathname.endsWith('/yuktam_product_data')){
+      const key=q.get('app_id')?.slice(3)+'/'+q.get('user_id')?.slice(3)
+      const ws=workspaces.get(key)
+      return Response.json(ws?[ws]:[])
+    }
+    if(u.pathname.endsWith('/yuktam_product_write')){
+      const key=b.p_app+'/'+b.p_user
+      if(!apps.get(b.p_app)?.active||(workspaces.get(key)?.rev||null)!==b.p_old)return Response.json(false)
+      workspaces.set(key,{rev:b.p_new,records:b.p_records})
+      return Response.json(true)
+    }
+    if(u.pathname.endsWith('/yuktam_share_feedback')){
+      if(!apps.get(b.p_app)?.active)return Response.json(false)
+      feedback.set(b.p_app+'/'+b.p_user,{rating:b.p_rating,note:b.p_note,updated_at:new Date().toISOString()})
+      return Response.json(true)
+    }
+    if(u.pathname.endsWith('/yuktam_product_feedback')){
+      const prefix=q.get('app_id')?.slice(3)+'/'
+      return Response.json([...feedback.entries()].filter(([k])=>k.startsWith(prefix)&&(!q.has('user_id')||k===prefix+q.get('user_id').slice(3))).map(([,v])=>v))
+    }
+    if(u.pathname.endsWith('/yuktam_product_metrics')){
+      const count=[...workspaces.keys()].filter(k=>k.startsWith(b.p_app+'/')).length
+      return Response.json({workspaces:count,active7d:count})
+    }
     if(u.pathname.endsWith('/yuktam_start')){
       if(store.size>=3)return Response.json(false)
       store.set(b.p_run.id,{owner:b.p_owner,body:b.p_run})
@@ -58,7 +102,7 @@ test('Vercel builds public pages and excludes backend code, keys and databases',
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
   require('./build-web')(dir,'https://app.test')
   const files=fs.readdirSync(dir,{recursive:true})
-  for(const name of ['index','studio','workforce','login','signup','dashboard','founder','product-preview'])assert.ok(files.includes(name+'.html'))
+  for(const name of ['index','studio','workforce','login','signup','dashboard','founder','product-preview','app'])assert.ok(files.includes(name+'.html'))
   for(const file of files)assert.doesNotMatch(file,/\.env|\.sqlite|\.sql$|server\.js|cloud\.js|dispatch\.js|\.test\.js$/)
   assert.doesNotMatch(fs.readFileSync(path.join(dir,'sitemap.xml'),'utf8'),/dashboard|signup|login|founder/)
   for(const r of require('./vercel.json').redirects)assert.ok(fs.existsSync(path.join(dir,decodeURI(r.destination)+'.html')))
@@ -173,4 +217,69 @@ test('Approved full workforce automatically builds a checked product in one addi
   assert.ok(run.ventureChecks.includes('Compiled JavaScript syntax'))
   assert.equal(run.usage.length,13)
   assert.deepEqual((await send(base)).venture,run.venture)
+})
+
+test('A hosted product has public-safe metadata, separate customer records, CAS, usage counts and pause',async t=>{
+  fixture(t)
+  const cfg={...env,NVIDIA_MODEL:undefined}
+  const founder='__Host-yk=access',otherFounder='__Host-yk=other'
+  const id=require('node:crypto').randomUUID()
+  const spec=require('./venture').sample({brief})
+  spec.launch.positioning='PRIVATE LAUNCH NOTES'
+  const imported=await call('runs/import',{id,brief,venture:spec},founder,cfg)
+  assert.equal(imported.status,201);assert.equal(imported.data.mode,'Hosted template')
+  const base='runs/'+id
+  assert.equal((await call(base+'/publish',{confirm:true},otherFounder,cfg)).status,404)
+  assert.equal((await call(base+'/publish',{},founder,cfg)).status,400)
+  const release=await call(base+'/publish',{confirm:true},founder,cfg)
+  assert.equal(release.status,200)
+  const product=release.data.publication.id,app='apps/'+product
+  const publicPage=await call(app,null,'',cfg)
+  assert.equal(publicPage.status,200);assert.doesNotMatch(JSON.stringify(publicPage.data),/PRIVATE LAUNCH NOTES|founder@example|aaaaaaaa/)
+  assert.equal((await call(app+'/records',null,'',cfg)).status,401)
+  const a=await call(app+'/auth/login',{email:'founder@example.org',password:'testing123'},'',cfg)
+  const b=await call(app+'/auth/login',{email:'other@example.org',password:'testing123'},'',cfg)
+  assert.match(a.headers['Set-Cookie'],/^__Host-ykp=/)
+  const ca=a.headers['Set-Cookie'],cb=b.headers['Set-Cookie']
+  const write={rev:null,collection:0,op:'add',values:['Physics',60,'2026-12-27','Planned']}
+  assert.equal((await call(app+'/records',write,ca,cfg,'https://evil.test')).status,403)
+  const saved=await call(app+'/records',write,ca,cfg)
+  assert.equal(saved.status,200);assert.equal(saved.data.rows[0].length,1)
+  assert.equal((await call(app+'/records',null,cb,cfg)).data.rows[0].length,0)
+  assert.equal((await call(app+'/records',write,ca,cfg)).status,409)
+  assert.equal((await call(app+'/records',{...write,rev:saved.data.rev,values:[]},ca,cfg)).status,400)
+  const change={rev:saved.data.rev,collection:0,op:'edit',id:saved.data.rows[0][0].id,values:['Physics',90,'2026-12-27','Completed']}
+  const edited=await call(app+'/records',change,ca,cfg)
+  assert.equal(edited.data.rows[0][0].values[1],90)
+  assert.equal((await call(base+'/publication',null,founder,cfg)).data.publication.workspaces,1)
+  assert.equal((await call(app+'/feedback',{rating:5,note:'Useful',consent:false},cb,cfg)).status,400)
+  assert.equal((await call(app+'/feedback',{rating:5,note:'Useful',consent:true},cb,cfg)).status,200)
+  assert.equal((await call(app+'/feedback',null,ca,cfg)).data.feedback,null)
+  const feedback=await call(base+'/feedback',null,founder,cfg)
+  assert.equal(feedback.data.feedback[0].note,'Useful')
+  assert.equal((await call(base+'/feedback',null,otherFounder,cfg)).status,404)
+
+  assert.equal((await call(base+'/pause',{},founder,cfg)).data.publication.active,false)
+  assert.equal((await call(app,null,'',cfg)).status,404)
+  assert.equal((await call(base,null,founder,cfg,'https://app.test','DELETE')).status,409)
+  const again=await call(base+'/publish',{confirm:true},founder,cfg)
+  assert.equal(again.data.publication.id,product)
+  assert.equal((await call(app+'/records',null,ca,cfg)).data.rows[0][0].values[1],90)
+})
+test('Background worker advances opted-in projects without a browser and stops at approval',async t=>{
+  fixture(t)
+  const cfg={...env,WORKER_SECRET:'a'.repeat(64)},cookie='__Host-yk=access'
+  const run=(await call('runs',{...brief,workforce:true,ventureAuto:true,background:true},cookie,cfg)).data
+  assert.equal(run.background,true)
+  assert.equal((await call('worker',{},'',cfg,'','POST','Bearer '+'b'.repeat(64))).status,403)
+  const tick=()=>call('worker',{},'',cfg,'','POST','Bearer '+cfg.WORKER_SECRET)
+  for(let i=0;i<5;i++)assert.equal((await tick()).data.processed,true)
+  assert.equal((await tick()).data.processed,false)
+  let latest=(await call('runs/'+run.id,null,cookie,cfg)).data
+  assert.equal(latest.status,'review');assert.equal(latest.steps.length,5)
+  await call('runs/'+run.id+'/approve',{},cookie,cfg)
+  for(let i=0;i<8;i++)assert.equal((await tick()).data.processed,true)
+  latest=(await call('runs/'+run.id,null,cookie,cfg)).data
+  assert.equal(latest.status,'complete');assert.ok(latest.venture)
+  assert.equal(latest.usage.length,13);assert.equal((await tick()).data.processed,false)
 })

@@ -17,3 +17,11 @@ Use a separate staging Supabase project for payments. Vercel checkout requires a
 ## Recovery
 
 Use Supabase database backups for this deployment. Verify account isolation and restore against an isolated copy. Guest mode stores up to 30 drafts per browser and relies on local exports for backup. To roll back, redeploy a previously verified commit and keep the database compatible. Never restore deleted user data without reconciling later deletions.
+
+## Hosted products and bounded background jobs
+
+Apply supabase/products.sql, supabase/feedback.sql and supabase/background.sql after the original schema and quotas. Publish through the Founder release dialog only after reviewing public copy. Customer workspaces use a separate HttpOnly session and the same Supabase identity service. Configure email confirmation, Auth Site URL and appropriate Auth/edge rate limits. The public product page is a shared Yuktam-hosted URL; it does not provision a separate Vercel project. Review abuse, backup, account deletion and privacy requirements before opening to customers.
+
+For background work, configure a random 32-byte hex WORKER_SECRET in Vercel Production as Secret, then store the same value in Supabase Vault as yuktam_worker. Apply supabase/schedule.sql after the deployment. The cron selects opted-in jobs created in the last 24 hours and makes no request while idle. A compare-and-swap lease prevents parallel browser/worker execution and persists call reservations. Review pauses are respected. If a request times out, it marks the run failed when the lease expires; the user must explicitly retry. Disable the job with the named unschedule command in schedule.sql. Do not enable without vendor quotas.
+
+For hosted pilot validation, exercise two customer accounts, two products, invalid fields, stale revisions, feedback consent, private founder notes and pause/republish. Test the background workflow by closing the tab and reopening at approval. The code tests simulate vendors; real inference and signup require secret configuration.

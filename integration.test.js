@@ -147,7 +147,7 @@ test('All pages, deep links and bundled media resolve without network dependenci
  const {host}=await server(t,{})
  const pages=['/founder',...fs.readdirSync('studio',{recursive:true}).filter(p=>p.endsWith('.html')).map(p=>p==='index.html'?'/studio':p==='home.html'?'/':'/'+p.slice(0,-5).replaceAll('\\','/'))]
  const assets=new Set()
- assert.equal(pages.length,36)
+ assert.equal(pages.length,37)
  for(const path of pages){
    const r=await native(host+path)
    assert.equal(r.status,200,path)

@@ -19,7 +19,7 @@ function build(dir,origin=''){
   }
   for(const f of fs.readdirSync('studio',{recursive:true}).map(x=>x.split(path.sep).join('/'))){
     if(f==='workforce.html'||f==='workforce-ui.js')continue
-    if(f.endsWith('.html'))page(f==='home.html'?'/':f==='index.html'?'/studio':'/'+f.slice(0,-5),'studio/'+f,!['index.html','login.html','signup.html','dashboard.html','product-preview.html'].includes(f))
+    if(f.endsWith('.html'))page(f==='home.html'?'/':f==='index.html'?'/studio':'/'+f.slice(0,-5),'studio/'+f,!['index.html','login.html','signup.html','dashboard.html','product-preview.html','app.html'].includes(f))
     else if(/^(js|media)\/.+\.(m?js|woff2|mp4|jpg|png)$/.test(f))put(f,fs.readFileSync('studio/'+f))
     else if(/^[\w-]+\.(js|css)$/.test(f))put('studio/'+f,fs.readFileSync('studio/'+f))
   }

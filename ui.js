@@ -55,6 +55,7 @@ function mode(){
   $('full').setAttribute('aria-pressed',String(full))
 
   $('webLabel').hidden=!(useModel&&config.search)
+  $('backgroundLabel').hidden=!(full&&useModel&&config.background)
   $('account').hidden=!config.cloud
   $('account').textContent=config.email?'My account':'Sign in'
   $('mode').textContent=useModel?'Model enabled':'Offline tools'
@@ -155,6 +156,37 @@ function customize(r){
   },'primary')
   popup('Customize prototype',el('p',r.mode==='Offline'?'Changes are saved in this browser.':'Changes apply to this export session only. Download the ZIP before leaving.'),container,error,apply)
 }
+async function releaseProduct(r){
+  const endpoint='runs/'+r.id+'/'
+  const reply=await api(endpoint+'publication')
+  function view(p){
+    const nodes=[el('p','Publish only after reviewing the product name, claims, features and field labels. Your private founder notes and launch strategy remain hidden. Customers use shared Yuktam sign-in and receive separate cloud workspaces.','warn')]
+    if(p){
+      nodes.push(el('strong',p.active?'Live hosted pilot':'Publishing paused'),el('p',(p.workspaces||0)+' customer workspaces with saved data · '+(p.active7d||0)+' updated in the last 7 days. These are activity counts, not sales.'))
+      nodes.push(button('Review customer feedback',async()=>{
+        const {feedback}=await api(endpoint+'feedback')
+        const box=el('div')
+        box.append(el('p',feedback.length?feedback.length+' latest customer responses · Average '+(feedback.reduce((n,x)=>n+x.rating,0)/feedback.length).toFixed(1)+' / 5':'No customer feedback shared yet.'))
+        feedback.forEach(x=>{box.append(el('strong',x.rating+' / 5'),el('p',x.note||'No note.'))})
+        if(feedback.length)box.append(button('Draft improved version',()=>{
+          const notes=feedback.slice(0,12).map((x,i)=>'Pilot feedback '+(i+1)+': '+x.rating+'/5 — '+x.note).join('\n').slice(0,3900)
+          dialog.close();edit({...r.brief,notes});selectPath(true)
+        },'primary'))
+        $('dialogTitle').textContent='Customer feedback';$('dialogBody').replaceChildren(box,button('Back to release',()=>view(p),'outline'))
+      },'outline'))
+      if(p.active){
+        const link=el('a',location.origin+'/app?id='+p.id,'source');link.href='/app?id='+p.id;link.target='_blank';link.rel='noopener noreferrer';nodes.push(link)
+        nodes.push(button('Pause publishing',async()=>{if(confirm('Pause public access? Existing customer workspaces will be preserved.'))view((await api(endpoint+'pause','POST',{})).publication)},'outline'))
+      }
+    }
+    if(!p?.active)nodes.push(button(p?'Republish unchanged version':'Publish product',async()=>{
+      if(confirm('Make this reviewed pilot available at a public URL? No live payment or marketing campaign will start.'))view((await api(endpoint+'publish','POST',{confirm:true})).publication)
+    },'primary'))
+    if(dialog.open){$('dialogTitle').textContent='Release & activity';$('dialogBody').replaceChildren(...nodes)}
+    else popup('Release & activity',...nodes)
+  }
+  view(reply.publication)
+}
 function render(){
   const r=current
   if(!r)return
@@ -165,7 +197,7 @@ function render(){
   const d=$('detail'),a=$('actions')
   d.replaceChildren();a.replaceChildren()
   if(r.researchStatus)d.append(el('p',r.researchStatus,'warn'))
-  if(r.status==='running'&&config.serverless)d.append(el('p','Keep this tab open to continue. Reopen a saved project to resume the next role.','warn'))
+  if(r.status==='running'&&config.serverless)d.append(el('p',r.background&&config.background?'Background processing enabled for the next 24 hours. You can leave this tab; the team pauses for your approval.':'Keep this tab open to continue. Reopen a saved project to resume the next role.','warn'))
   if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.ventureBuilding?'Building your product and running quality checks…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+roster(r)[r.steps.length]?.[0]+'…':'Preparing research…'))
   if(r.steps.length){
     d.append(el('h3',roster(r)[selected][0]))
@@ -185,10 +217,10 @@ function render(){
     d.append(el('p',r.plan?'Review product scope and evidence. Approve to run the seven remaining specialists and build your web MVP automatically.': 'Check the four outputs under Agent team. Approve to draft a landing page. Nothing will be published.','warn'))
     a.append(button(r.plan?'Approve & continue →':'Approve & draft page →',()=>resume('approve'),'primary'))
   }
-  if(r.status==='running'&&!local&&!r.saving)a.append(button('Cancel run',()=>resume('cancel')))
+  if(['running','review'].includes(r.status)&&!local&&!r.saving)a.append(button('Cancel run',()=>resume('cancel')))
   if(r.error)d.append(el('p',r.error,'warn'))
   if(['cancelled','failed'].includes(r.status)&&r.usage.length<(r.plan?36:12))a.append(button('Retry this step',()=>resume('retry'),'primary'))
-  if(r.status==='complete')a.append(button('Download landing page',()=>download('pilot-page.html',landing(r),'text/html'),'primary'))
+  if(r.status==='complete'&&r.steps.length>0)a.append(button('Download landing page',()=>download('pilot-page.html',landing(r),'text/html'),'primary'))
   if(r.status==='complete'&&!r.venture){
     d.append(el('p',local?'Generate a multi-feature local web MVP from a built-in template.':'Build a tailored, multi-feature web MVP and launch kit. The model proposes the product structure; Yuktam validates and compiles it.' ,'warn'))
     a.append(button(local?'Build web MVP (template)':'Build web MVP',async()=>{
@@ -206,7 +238,15 @@ function render(){
     if(location.protocol!=='file:')a.append(button('Open interactive preview',()=>{sessionStorage.setItem('yuktam-preview',JSON.stringify({spec:v,id:r.id}));location.href='/product-preview'},'primary'))
     a.append(button('Download complete product ZIP',()=>download('yuktam-product.zip',Starter.zip(Venture.files(v,r.id,Forge.report(r),r.ventureChecks)),'application/zip'),'primary'))
     a.append(button('Download working website',()=>download('index.html',Venture.compile(v,r.id),'text/html'),'outline'))
-    d.append(el('p','Open index.html in your browser. This is a private single-user prototype with editable collections and local storage. Hosting, accounts, payments and external outreach are not included.','warn'))
+    d.append(el('p','The ZIP remains a portable single-user local app. Publish the reviewed product separately for customer accounts and cloud storage. Live payments and external outreach are not included.','warn'))
+    if(config.serverless&&config.profile&&config.hosted&&r.status==='complete'){
+      if(!local)a.append(button('Publish / manage live product',()=>releaseProduct(r),'primary'))
+      else a.append(button('Save template to account & publish',async()=>{
+        if(!confirm('Save this template and its brief to your Yuktam account? No AI calls or public publication occur yet.'))return
+        const saved=await api('runs/import','POST',{id:r.id,brief:r.brief,venture:v})
+        show(saved);await releaseProduct(saved)
+      },'primary'))
+    }
   }
   if(r.status==='complete'&&!r.app&&!r.venture){
     d.append(el('p','Build a single-user browser tracker with custom fields, three stages, a goal and search. '+(local?'This uses a local template.':'The developer agent chooses the fields and workflow. Extra model usage may apply.'),'warn'))
@@ -279,7 +319,7 @@ form.onsubmit=e=>{
     const b=read()
     $('start').disabled=true
     try{
-      if(useModel)show(await api('runs','POST',{...b,workforce:full,ventureAuto:full,search:config.search&&$('web').checked}))
+      if(useModel)show(await api('runs','POST',{...b,workforce:full,ventureAuto:full,background:!!(full&&config.background&&$('background').checked),search:config.search&&$('web').checked}))
       else await localRun(Forge.create(b))
       $('results').scrollIntoView({block:'nearest'})
     }finally{$('start').disabled=false}
