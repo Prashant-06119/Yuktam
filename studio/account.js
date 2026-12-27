@@ -12,7 +12,7 @@ async function request(path,body){
 async function dashboard(){
   let items=[]
   const signed=!!config.profile
-  const storage='yuktam-founder-v1'+(config.cloud?'-'+(config.profile||'guest'):'')
+  const storage='yuktam-founder-v1'+(config.profile?'-'+config.profile:config.cloud&&!config.serverless?'-guest':'')
   try{items=JSON.parse(localStorage.getItem(storage)||'[]').filter(x=>x?.brief?.idea&&x.id)}catch{}
   let info='This browser'
   if(signed){
@@ -31,7 +31,7 @@ async function dashboard(){
   function display(){
     const term=$('filter').value.toLowerCase()
     const matches=items.filter(r=>(r.brief.idea+' '+r.brief.audience).toLowerCase().includes(term))
-    notice(info+' · '+matches.length+' recent projects')
+    notice(info+' · '+matches.length+(matches.length===1?' recent project':' recent projects'))
     const list=$('list')
     list.replaceChildren()
     for(const r of matches){

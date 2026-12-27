@@ -78,3 +78,7 @@ body{font-family:Inter,system-ui,sans-serif;background:radial-gradient(ellipse a
 button:disabled{opacity:.8}
 #start:disabled{opacity:.55}
 @media(max-width:560px){#paths button{font-size:13px;gap:3px;flex-direction:column}#team.large{max-height:none}nav button{min-height:35px}.role strong{font-size:15px}.caption{font-size:13px}}
+#dialogBody select{display:block;width:100%;background:#0a1524;border:1px solid #43526a;border-radius:10px;color:white;font:inherit;padding:12px;margin-top:9px}
+.product-result{margin:20px 0;padding:20px;border:1px solid #edcf9350;border-radius:14px;background:linear-gradient(130deg,#edcf9310,transparent)}
+.product-result small{color:#edcf93;font-size:.7rem;letter-spacing:.12em}
+.product-result h3{margin:.5rem 0;font-size:1.6rem}

@@ -12,6 +12,20 @@ const Builder=(()=>{
   }
   function sample(r){
     const study=/student|study|exam/i.test(r.brief.idea+' '+r.brief.audience)
+    const desc=r.brief.idea
+    if(!study){
+      const choices=[
+        [/booking|appointment|tutor|waitlist|reservation/i,'Booking desk','Customer','Seats',25,['Requested','Confirmed','Attended'],'Add booking','teal'],
+        [/invoice|client|freelanc|sales|leads/i,'Client pipeline','Client','Deal value (INR)',50000,['Inquiry','Proposal','Won'],'Add client','violet'],
+        [/shop|inventory|stock|retail|reorder/i,'Stock room','Product','Units',250,['Low stock','Ordered','Received'],'Add product','blue'],
+        [/pickup|restaurant|café|cafe|meal/i,'Pickup queue','Order','Items',100,['Queued','Ready','Collected'],'Add order','amber']
+      ]
+      const match=choices.find(([pattern])=>pattern.test(desc))
+      if(match){
+        const [,name,item,metric,goal,stages,action,color]=match
+        return validate({name,item,metric,goal,stages,action,color})
+      }
+    }
     return validate(study?{name:'Study sessions',item:'Assignment',metric:'Minutes',goal:120,stages:['Planned','Studying','Finished'],action:'Add session',color:'teal'}:
       {name:r.brief.idea.replace(/[<>\u0000-\u001f]/g,' ').trim().slice(0,52)||'Pilot board',item:'Pilot task',metric:'Effort in hours',goal:20,stages:['Planned','In progress','Done'],action:'Add task',color:'blue'})
   }

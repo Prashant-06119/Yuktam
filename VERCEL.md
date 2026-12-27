@@ -1,0 +1,19 @@
+# Yuktam on Vercel
+
+This deployment uses build-web.js for the site and api/dispatch.js for the backend. The Docker deployment in RELEASE.md is an alternative. Vercel never uses a local SQLite file to store accounts, subscriptions or project data.
+
+## Connect a private beta
+
+1. In your Yuktam Supabase project, review and run [schema.sql](supabase/schema.sql), then [serverless.sql](supabase/serverless.sql). If schema.sql is already installed with the original permissions, only the second file is required. Enable email confirmation and set the Auth site URL to the public site. Configure rate limits on Auth and at the edge.
+2. In Vercel → yuktam → Settings → Environment Variables, scope settings to Production. Add SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and SUPABASE_SECRET_KEY. Set BETA_EMAILS to your email for the pilot. Restrict Supabase signup as well. Set NVIDIA_API_KEY and NVIDIA_MODEL to a valid pair with JSON chat support. Other supported pairs use the GEMINI, GROQ or OPENROUTER prefixes. Optional TAVILY_API_KEY enables search. Use Secret or Sensitive for private keys. Never prefix them with public client variable names.
+3. Set MAX_DAILY_RUNS to a small site-wide UTC cap, initially 3 for a solo test. Configure separate spending limits at each vendor. An AI run uses up to 12 calls for Quick plan or 36 for Workforce. Only enable providers allowed to see your data. Set ADMIN_USER_IDS to authorized Supabase user UUIDs for aggregate daily stats.
+4. Redeploy the exact tested founder-saas-rc commit to Production. A push to this branch normally builds a preview. Keep production secrets out of unrelated previews. Check /health and /ready. A 503 on /ready means hosted AI prerequisites are missing. Readiness checks table visibility and configuration, not successful sign-in or inference.
+5. Use /signup and /login, then /workforce. Keep the page open. Each POST claims a saved revision, performs one role and checkpoints the result. Reopen an interrupted project in /dashboard. A claim that times out can take up to three minutes to become retryable. In-flight calls may still incur costs after a cancellation. Review the first five roles and confirm before the next seven and automatic MVP compilation. A generated product is a private browser-local prototype; review it before sharing. Review access with two accounts before widening the beta.
+
+## Sandbox only
+
+Use a separate staging Supabase project for payments. Vercel checkout requires a nonempty BETA_EMAILS list, BILLING_MODE=test and all four RAZORPAY variables from .env.example with a test key. Set the test webhook to /api/billing/webhook and verify signed raw delivery and plan refresh. Sandbox accounts with an active test cycle can consume real model quota. The sandbox tests use simulated vendors. No live charges are supported on the Vercel adapter. Complete the full vendor, backup, privacy, hosting eligibility and legal reviews before commercial launch.
+
+## Recovery
+
+Use Supabase database backups for this deployment. Verify account isolation and restore against an isolated copy. Guest mode stores up to 30 drafts per browser and relies on local exports for backup. To roll back, redeploy a previously verified commit and keep the database compatible. Never restore deleted user data without reconciling later deletions.

@@ -19,11 +19,11 @@ function build(dir,origin=''){
   }
   for(const f of fs.readdirSync('studio',{recursive:true}).map(x=>x.split(path.sep).join('/'))){
     if(f==='workforce.html'||f==='workforce-ui.js')continue
-    if(f.endsWith('.html'))page(f==='home.html'?'/':f==='index.html'?'/studio':'/'+f.slice(0,-5),'studio/'+f,!['index.html','login.html','signup.html','dashboard.html'].includes(f))
+    if(f.endsWith('.html'))page(f==='home.html'?'/':f==='index.html'?'/studio':'/'+f.slice(0,-5),'studio/'+f,!['index.html','login.html','signup.html','dashboard.html','product-preview.html'].includes(f))
     else if(/^(js|media)\/.+\.(m?js|woff2|mp4|jpg|png)$/.test(f))put(f,fs.readFileSync('studio/'+f))
     else if(/^[\w-]+\.(js|css)$/.test(f))put('studio/'+f,fs.readFileSync('studio/'+f))
   }
-  for(const f of ['ui.js','engine.js','builder.js','starter.js','style.css'])put(f,fs.readFileSync(f))
+  for(const f of ['ui.js','engine.js','builder.js','starter.js','venture.js','style.css'])put(f,fs.readFileSync(f))
   for(const url of ['/founder','/workforce'])page(url,'index.html',false)
   put('robots.txt',origin?'User-agent: *\nDisallow: /api/\nDisallow: /founder\nDisallow: /workforce\nDisallow: /dashboard\nSitemap: '+origin+'/sitemap.xml':'User-agent: *\nDisallow: /')
   put('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+(origin?links.map(p=>'<url><loc>'+origin+p+'</loc></url>').join(''):'')+'</urlset>')

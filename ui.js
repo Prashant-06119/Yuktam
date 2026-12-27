@@ -62,7 +62,7 @@ function mode(){
   $('start').formNoValidate=full&&!useModel
   $('privacy').textContent=useModel?'Sends your brief and matching excerpts to '+config.provider+'. Usage fees may apply.':transient?'Session only. Export your report before leaving.':'Runs on this device. No API key or web search.'
   if(full){
-    $('about').textContent='Review the first five decisions before the remaining seven specialists continue. The team creates a plan. Export a tracker after approval.'
+    $('about').textContent='Review the first five decisions before the remaining seven specialists continue. The approved team plan automatically becomes a domain-specific web MVP, checks and launch kit.'
     $('privacy').textContent=useModel?'Sends your brief to '+config.provider+'. Up to 36 calls including retries and builds. Fees may apply.':'This workflow requires a connected model. Quick plan also runs offline.'
     return
   }
@@ -71,7 +71,7 @@ function mode(){
 function settings(){
   popup('Execution mode',el('strong','Offline tools'),el('p','Deterministic planning tools. The last 30 runs stay in this browser when local storage is available. No language model is used.'),
     button('Use offline tools',()=>{useModel=false;selectPath(false);dialog.close();if(current)edit(current.brief)},'outline'),
-    el('p',config.model?'Model available — '+config.model+' at '+config.provider+'. Matched notes, your idea, assumptions and earlier outputs are shared with that provider. Up to 12 calls for Quick plan or 36 for Workforce, including fallback and the optional developer. Model runs are saved on the server and synced to Supabase in account mode. Tavily search is opt-in.':config.serverless?'AI access is currently unavailable. Use the free Quick plan to prepare a pilot and download a working tracker.':'Set a provider key and matching model ID in .env and run npm start. Open /founder through the server. Standalone HTML supports offline tools only.'))
+    el('p',config.model?'Model available — '+config.model+' at '+config.provider+'. Matched notes, your idea, assumptions and earlier outputs are shared with that provider. Up to 12 calls for Quick plan or 36 for Workforce, including fallback and the product builder. Model runs are saved on the server and synced to Supabase in account mode. Tavily search is opt-in.':config.serverless?'AI access is currently unavailable. Use the free Quick plan to prepare a pilot and download a working tracker.':'Set a provider key and matching model ID in .env and run npm start. Open /founder through the server. Standalone HTML supports offline tools only.'))
   if(config.cloud&&!config.email)$('dialogBody').append(button('Sign in',account,'primary'))
   else if(config.model)$('dialogBody').append(button('Enable model calls',()=>{useModel=true;mode();dialog.close();if(current)edit(current.brief)},'primary'))
 }
@@ -119,6 +119,42 @@ function landing(r){
   const [title,desc,invite]=fields.map(escape)
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>body{margin:0;padding:12vh 8vw;font:20px/1.6 system-ui;background:radial-gradient(ellipse at top right,#254360,#071224 60%);color:#fffaf0;min-height:76vh;overflow-wrap:anywhere}main{max-width:900px}small{color:#EDCF93;letter-spacing:3px}h1{font:normal clamp(45px,7vw,100px)/1.02 Georgia;letter-spacing:-.04em}p{max-width:640px;color:#bdd0e9}section{margin-top:48px;border-left:2px solid #EDCF93;padding-left:20px;max-width:600px}</style><main><small>EARLY PILOT</small><h1>'+title+'</h1><p>'+desc+'</p><section>'+invite+'</section></main></html>'
 }
+function customize(r){
+  const spec=r.app
+  const controls={}
+  const container=el('div')
+  for(const [key,label,value] of [
+    ['name','App name',spec.name],['item','Record name',spec.item],
+    ['metric','What to measure',spec.metric],['goal','Goal',spec.goal],
+    ...spec.stages.map((name,index)=>['stage'+index,'Stage '+(index+1),name]),
+    ['action','Add button',spec.action]
+  ]){
+    const field=el('label',label)
+    const input=el('input')
+    if(key==='goal'){input.type='number';input.min='0.01';input.step='any'}
+    input.value=value;input.maxLength=75
+    controls[key]=input
+    field.append(input);container.append(field)
+  }
+  const field=el('label','Accent color')
+  const color=el('select')
+  for(const v of ['blue','teal','amber','violet'])color.append(new Option(v,v))
+  color.value=spec.color;field.append(color);container.append(field)
+  const error=el('p',null,'warn')
+  error.setAttribute('role','alert')
+  const apply=button('Apply & run checks',()=>{
+    try{
+      const next=Builder.validate({name:controls.name.value,item:controls.item.value,
+        metric:controls.metric.value,goal:controls.goal.valueAsNumber,
+        action:controls.action.value,color:color.value,stages:[0,1,2].map(i=>controls['stage'+i].value)})
+      const checks=Builder.qa(next,r.id)
+      r.app=next;r.checks=checks
+      if(r.mode==='Offline')write()
+      dialog.close();render()
+    }catch(e){error.textContent=e.message}
+  },'primary')
+  popup('Customize prototype',el('p',r.mode==='Offline'?'Changes are saved in this browser.':'Changes apply to this export session only. Download the ZIP before leaving.'),container,error,apply)
+}
 function render(){
   const r=current
   if(!r)return
@@ -129,7 +165,8 @@ function render(){
   const d=$('detail'),a=$('actions')
   d.replaceChildren();a.replaceChildren()
   if(r.researchStatus)d.append(el('p',r.researchStatus,'warn'))
-  if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+roster(r)[r.steps.length]?.[0]+'…':'Preparing research…'))
+  if(r.status==='running'&&config.serverless)d.append(el('p','Keep this tab open to continue. Reopen a saved project to resume the next role.','warn'))
+  if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.ventureBuilding?'Building your product and running quality checks…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+roster(r)[r.steps.length]?.[0]+'…':'Preparing research…'))
   if(r.steps.length){
     d.append(el('h3',roster(r)[selected][0]))
     for(const [k,v] of Object.entries(r.steps[selected]))d.append(el('strong',k),el('p',v))
@@ -145,14 +182,33 @@ function render(){
     a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';d.append(a)
   }
   if(r.status==='review'){
-    d.append(el('p',r.plan?'Review product scope and evidence. Approve to run the seven remaining specialists.': 'Check the four outputs under Agent team. Approve to draft a landing page. Nothing will be published.','warn'))
+    d.append(el('p',r.plan?'Review product scope and evidence. Approve to run the seven remaining specialists and build your web MVP automatically.': 'Check the four outputs under Agent team. Approve to draft a landing page. Nothing will be published.','warn'))
     a.append(button(r.plan?'Approve & continue →':'Approve & draft page →',()=>resume('approve'),'primary'))
   }
   if(r.status==='running'&&!local&&!r.saving)a.append(button('Cancel run',()=>resume('cancel')))
   if(r.error)d.append(el('p',r.error,'warn'))
   if(['cancelled','failed'].includes(r.status)&&r.usage.length<(r.plan?36:12))a.append(button('Retry this step',()=>resume('retry'),'primary'))
   if(r.status==='complete')a.append(button('Download landing page',()=>download('pilot-page.html',landing(r),'text/html'),'primary'))
-  if(r.status==='complete'&&!r.app){
+  if(r.status==='complete'&&!r.venture){
+    d.append(el('p',local?'Generate a multi-feature local web MVP from a built-in template.':'Build a tailored, multi-feature web MVP and launch kit. The model proposes the product structure; Yuktam validates and compiles it.' ,'warn'))
+    a.append(button(local?'Build web MVP (template)':'Build web MVP',async()=>{
+      if(!local)return resume('venture')
+      r.venture=Venture.sample(r);r.ventureChecks=Venture.qa(r.venture,r.id);write();render()
+    },'primary'))
+  }
+  if(r.venture){
+    const v=Venture.validate(r.venture)
+    const card=el('section',null,'product-result')
+    card.append(el('small','PRODUCT GENERATED'),el('h3',v.name),el('p',v.headline),el('p',v.description))
+    v.collections.forEach(c=>card.append(el('strong',c.name),el('p',c.fields.map(f=>f.label).join(' · '))))
+    card.append(el('strong','Automated checks'),el('p',r.ventureChecks.join(' · ')),el('strong','Launch experiment'),el('p',v.launch.experiment),el('p',v.launch.metric))
+    d.append(card)
+    if(location.protocol!=='file:')a.append(button('Open interactive preview',()=>{sessionStorage.setItem('yuktam-preview',JSON.stringify({spec:v,id:r.id}));location.href='/product-preview'},'primary'))
+    a.append(button('Download complete product ZIP',()=>download('yuktam-product.zip',Starter.zip(Venture.files(v,r.id,Forge.report(r),r.ventureChecks)),'application/zip'),'primary'))
+    a.append(button('Download working website',()=>download('index.html',Venture.compile(v,r.id),'text/html'),'outline'))
+    d.append(el('p','Open index.html in your browser. This is a private single-user prototype with editable collections and local storage. Hosting, accounts, payments and external outreach are not included.','warn'))
+  }
+  if(r.status==='complete'&&!r.app&&!r.venture){
     d.append(el('p','Build a single-user browser tracker with custom fields, three stages, a goal and search. '+(local?'This uses a local template.':'The developer agent chooses the fields and workflow. Extra model usage may apply.'),'warn'))
     a.append(button(local?'Build template app':'Run developer agent',async()=>{
       if(local){
@@ -162,6 +218,7 @@ function render(){
   }
   if(r.app){
     d.append(el('p',r.app.name+' · Passed checks — '+r.checks.join(', '),'warn'))
+    a.append(button('Customize prototype',()=>customize(r)))
     a.append(button('Download app HTML',()=>download('index.html',Builder.compile(r.app,r.id),'text/html'),'primary'))
     a.append(button('Download source ZIP',()=>download('yuktam-starter.zip',Starter.archive(r.app,r.id,landing(r),Forge.report(r)),'application/zip'),'primary'))
     d.append(el('p','The source ZIP includes a local Node server, SQLite database schema, tests, landing page and report. Review before sharing.','warn'))
@@ -199,6 +256,7 @@ function show(r){
 }
 async function loadRun(id){
   const previous=current
+  if(!previous||previous.id!==id||previous.status!=='running')return
   const advance=config.serverless&&previous?.id===id&&previous.status==='running'&&!(previous.busyUntil>Date.now())
   const r=advance?await api('runs/'+id+'/advance','POST',{rev:previous.rev}):await api('runs/'+id)
   if(current===previous&&current?.id===id&&current.status==='running')show(r)
@@ -221,14 +279,14 @@ form.onsubmit=e=>{
     const b=read()
     $('start').disabled=true
     try{
-      if(useModel)show(await api('runs','POST',{...b,workforce:full,search:config.search&&$('web').checked}))
+      if(useModel)show(await api('runs','POST',{...b,workforce:full,ventureAuto:full,search:config.search&&$('web').checked}))
       else await localRun(Forge.create(b))
       $('results').scrollIntoView({block:'nearest'})
     }finally{$('start').disabled=false}
   })
 }
 $('history').onclick=()=>invoke(async()=>{
-  const data=config.token&&(!config.cloud||config.email)?await api('runs'):[]
+  const data=config.token&&(config.email||!config.serverless&&!config.cloud)?await api('runs'):[]
   const list=[...cache,...(data.list||data)].sort((a,b)=>b.created-a.created)
   popup('Projects',el('p',data.warning?'Sync unavailable. Showing cached runs.':list.length?'Recent runs':'Your first completed brief will appear here.'))
   if(location.protocol!=='file:'){
@@ -332,7 +390,7 @@ $('account').onclick=()=>invoke(async()=>{config=await api('config');mode();acco
 function connect(c){
   config=c
   if(config.cloud){
-    storage='yuktam-founder-v1-'+(config.profile||'guest')
+    storage='yuktam-founder-v1'+(config.profile?'-'+config.profile:config.serverless?'':'-guest')
     cache=[]
     try{cache=JSON.parse(localStorage.getItem(storage)||'[]')}catch{transient=true}
   }

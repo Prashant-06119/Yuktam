@@ -1,0 +1,49 @@
+'use strict'
+const test=require('node:test'),assert=require('node:assert/strict'),{Script}=require('node:vm')
+const V=require('./venture'),{queueVenture,buildVenture}=require('./venture-service')
+const r={id:'test-build',brief:{idea:'Student study planner',audience:'Students',price:149},steps:[],status:'complete',ventureAuto:true}
+test('Compiler creates domain-specific collections, responsive HTML and a complete ZIP',async()=>{
+  for(const idea of ['student study planner','inventory shop','client pipeline','appointment booking']){
+    const spec=V.sample({brief:{idea,audience:'Test users'}})
+    assert.equal(spec.collections.length,2)
+    const checks=V.qa(spec,'test')
+    assert.equal(checks.length,4)
+    const html=V.compile(spec,'test')
+    new Script(html.split('<script>')[1].split('</script>')[0])
+    assert.match(html,/Content-Security-Policy/)
+    assert.match(html,/default-src 'none'/)
+    const files=V.files(spec,'test','Report',checks)
+    assert.equal(Object.keys(files).length,6)
+    assert.match(files['launch-plan.md'],/Hypotheses/)
+    const bytes=Buffer.from(await require('./starter').zip(files).arrayBuffer())
+    assert.equal(bytes.readUInt32LE(0),0x04034b50)
+    assert.ok(bytes.includes(Buffer.from('product.json')))
+  }
+})
+test('Untrusted markup, field confusion and invalid dates are rejected',()=>{
+  const spec=V.sample(r)
+  assert.throws(()=>V.validate({...spec,name:'<script>alert(1)</script>'}))
+  assert.throws(()=>V.validate({...spec,theme:'constructor'}))
+  assert.throws(()=>V.validate({...spec,collections:[{...spec.collections[0],fields:[{label:'Name',type:'text'},{label:'name',type:'text'}]}]}))
+  const c=spec.collections[0]
+  assert.throws(()=>V.row(c,['Test',1,'2026-02-30','Planned']))
+  assert.throws(()=>V.row(c,['Test',1,'2026-12-27','Wrong']))
+  const rows=V.mutate(c,[],'add','unique',['Test',1,'2026-12-27','Planned'])
+  assert.throws(()=>V.mutate(c,rows,'add','unique',['Test',1,'2026-12-27','Planned']))
+})
+test('Approved build retries a malformed model definition and publishes only checked output',async()=>{
+  const run=structuredClone(r)
+  assert.ok(queueVenture(run))
+  let attempts=0
+  await buildVenture(run,async(i,ctx)=>{assert.equal(i,7);return ++attempts===1?{}:V.sample(run)},new AbortController().signal)
+  assert.equal(attempts,2)
+  assert.equal(run.status,'complete')
+  assert.ok(run.ventureChecks.length===5)
+})
+test('Invalid product never becomes a finished artifact',async()=>{
+  const run=structuredClone(r)
+  queueVenture(run)
+  await assert.rejects(buildVenture(run,async()=>({}),new AbortController().signal))
+  assert.equal(run.venture,undefined)
+  assert.equal(run.ventureBuilding,true)
+})

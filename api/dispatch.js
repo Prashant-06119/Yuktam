@@ -5,6 +5,7 @@ const {request,fail,safeId,supabase}=require('../cloud')
 const F=require('../engine'), P=require('../providers'), W=require('../workforce')
 const planner=require('../planner'), B=require('../builder')
 const {generate}=require('../server')
+const {buildVenture,queueVenture}=require('../venture-service')
 const list=s=>(s||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean)
 const token='founder-v1'
 const cookie='__Host-yk'
@@ -47,6 +48,7 @@ async function step(r,env,routes){
       return generate(i,ctx,r,cfg,signal)
     },signal)
   }
+  if(r.ventureBuilding){await buildVenture(r,ask,signal);return}
   if(r.building){
     const spec=await ask(5,{idea:r.brief.idea,audience:r.brief.audience,feature:r.steps[r.plan?4:1]})
     const validated=B.validate(spec)
@@ -62,7 +64,7 @@ async function step(r,env,routes){
       r.researchStatus='Search returned '+r.web.length+' excerpts. Check original sources.'
     }catch{r.researchStatus='Search unavailable. Using supplied notes.'}
   }
-  if(r.plan)await planner.execute(r,{signal,routes,env,single:true,checkpoint:()=>{}})
+  if(r.plan){await planner.execute(r,{signal,routes,env,single:true,checkpoint:()=>{}});queueVenture(r)}
   else await F.advance(r,async(i,ctx)=>{
     const first=await ask(i,ctx)
     if(!first?.tool)return first
@@ -82,8 +84,10 @@ async function handler(req,res,env){
     if(!get&&!post&&req.method!=='DELETE')fail('Method refused.',405)
     const origin='https://'+req.headers.host
     if(req.headers.origin&&req.headers.origin!==origin||req.headers['sec-fetch-site']==='cross-site')fail('Origin refused.',403)
-    if(!get&&(req.headers.origin!==origin||req.headers['x-founder']!==token))fail('Reload and retry.',403)
+    if(!get&&route!=='billing/webhook'&&(req.headers.origin!==origin||req.headers['x-founder']!==token))fail('Reload and retry.',403)
     const {routes,rest,auth,cloud,cap,permitted}=settings(env)
+    const billing=require('../sandbox-billing')(env,rest)
+    if(post&&route==='billing/webhook'&&cloud)return send(await billing.webhook(req))
     if(get&&route==='ready'){
       let database=false
       if(cloud)try{await rest('yuktam_daily?select=used&limit=0');await rest('yuktam_runs?select=id&limit=0');database=true}catch{}
@@ -121,9 +125,14 @@ async function handler(req,res,env){
       if(owner)try{used=(await rest('yuktam_daily?'+scope+'&day=eq.'+day()+'&select=used'))[0]?.used||0}catch{available=false}
       return send({token,cloud,serverless:true,admin,profile:owner,email:user?.email,model:available?'Role router':null,
         provider:available?routes.map(p=>p.provider).join(' / '):'',search:available&&!!env.TAVILY_API_KEY,lab:false,
-        billing:owner?{enabled:false,used,limit:3,paid:false,state:'none'}:null})
+        billing:owner?await billing.account(owner,used):null})
     }
     if(!owner)fail('Please sign in.',401)
+    if(post&&/^billing\/(subscribe|refresh|cancel)$/.test(route)){
+      await billing.change(owner,route.split('/')[1])
+      const used=(await rest('yuktam_daily?'+scope+'&day=eq.'+day()+'&select=used'))[0]?.used||0
+      return send(await billing.account(owner,used))
+    }
     if(route==='admin'&&get){
       if(!admin)fail('Access denied.',403)
       const rows=await rest('yuktam_daily?day=eq.'+day()+'&select=used')
@@ -139,11 +148,11 @@ async function handler(req,res,env){
       let run
       try{run=F.create(b,'Cloud AI')}catch{fail('Check the brief, audience and costs.')}
       if(b.workforce===true)planner.attach(run)
-      Object.assign(run,{search:!!env.TAVILY_API_KEY&&b.search===true,rev:randomUUID(),sync:'synced'})
-      if(await rest('rpc/yuktam_start','POST',{p_owner:owner,p_run:run,p_max:cap})!==true)fail('Daily AI run limit reached. Resets at midnight UTC.',429)
+      Object.assign(run,{ventureAuto:b.ventureAuto===true&&!!run.plan,search:!!env.TAVILY_API_KEY&&b.search===true,rev:randomUUID(),sync:'synced'})
+      if(await rest('rpc/yuktam_start','POST',{p_owner:owner,p_run:run,p_max:cap,p_sandbox:billing.enabled})!==true)fail('Daily AI run limit reached. Resets at midnight UTC.',429)
       return send(run,201)
     }
-    const match=route.match(/^runs\/([\da-f-]+)(?:\/(advance|cancel|approve|build|retry))?$/)
+    const match=route.match(/^runs\/([\da-f-]+)(?:\/(advance|cancel|approve|build|venture|retry))?$/)
     if(!match||!safeId(match[1]))fail('Unknown route.',404)
     const [,id,action]=match
     const path='yuktam_runs?'+scope+'&id=eq.'+id
@@ -164,26 +173,30 @@ async function handler(req,res,env){
       if(r.plan)r.plan.status='cancelled'
     }else{
       if(!routes.length)fail('AI is unavailable.',503)
-      if(r.usage.length>=planner.limit(r))fail('Project budget reached.',409)
+      if(r.usage.length>=planner.limit(r)&&!r.busyUntil)fail('Project budget reached.',409)
       if(action==='advance'&&r.status==='running'){
         const input=await getBody(req)
         if(input.rev!==r.rev||r.busyUntil>Date.now())return send(r)
         if(r.busyUntil){
           r.status='failed';r.error='Interrupted. Check usage before retrying.';delete r.busyUntil
+          if(r.status==='running'&&r.usage.length>=planner.limit(r)){r.status='failed';r.error='Project call budget reached.'}
         }else{
           r.busyUntil=Date.now()+175000
           // Persist a conservative reservation before sending data to any model.
           const start=r.usage.length
           const reserved=Math.min(2*routes.length,planner.limit(r)-start)
           for(let i=0;i<reserved;i++)r.usage.push({role:r.steps.length,provider:'Interrupted',model:'unknown',input:null,output:null,usd:null})
-          if(!await patch())return send((await rest(path+'&select=body'))[0]?.body||{error:'Reload Projects.'},409)
+          if(!await patch())fail('Project changed. Reopen it in Projects.',409)
           r.usage.length=start
           try{await step(r,env,routes)}catch{r.status='failed';r.error='Unable to finish this step. Check model access and JSON support.'}
           delete r.busyUntil
+          if(r.status==='running'&&r.usage.length>=planner.limit(r)){r.status='failed';r.error='Project call budget reached.'}
         }
       }else if(action==='approve'&&r.status==='review'){
         if(r.plan)W.approve(r.plan)
         r.status='running'
+      }else if(action==='venture'&&r.status==='complete'&&!r.venture){
+        r.ventureBuilding=true;r.status='running'
       }else if(action==='build'&&r.status==='complete'&&!r.app){
         r.building=true;r.status='running'
       }else if(action==='retry'&&['failed','cancelled'].includes(r.status)){

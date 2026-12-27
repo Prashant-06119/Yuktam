@@ -1,4 +1,6 @@
 # YUKTAM AI | Founder
+ 
+For the Vercel deployment, use [VERCEL.md](VERCEL.md). The single-server instructions below describe the separate Node and Docker option.
 
 Turn a startup idea into a pilot plan, pricing assumptions, a landing page and a small working tracker. This release candidate supports a single persistent Node 24 server. No npm packages are required.
 
@@ -44,3 +46,9 @@ The ZIP includes a single-user Node server, SQLite schema, tracker UI, tests and
 ## Hosted operations
 
 See [RELEASE.md](RELEASE.md) for subscriptions, limits, backups and deployment. The main orchestration files are server.js, planner.js, workforce.js, workforce-model.js and providers.js. cloud.js manages identity, sync and billing. operations.js tracks quotas, rate limits and aggregate stats. builder.js and starter.js produce local exports. No keys or user databases belong in Git.
+
+## Automatic startup builder
+
+Choose **Startup builder** in Founder. With a configured provider, the 12-role workflow pauses for product-scope approval, then automatically compiles a web MVP in one additional model task (subject to the same 36-call budget). The product schema is validated, never executed as arbitrary model-written code. Products have a responsive landing page, 1–3 domain-specific record collections, editable data, search, overview counts and JSON export. Open the interactive preview or download the product ZIP with source, scope/report, explicit compiler-check results and a launch experiment. Quick plan can also generate one of the built-in offline product templates without a key.
+
+The hosted workflow resumes one step at a time from Supabase while the browser is open. Reopen the same project after closing it. Generated products are single-user browser pilots, not hosted multi-tenant SaaS. Their data stays in the browser; there is no customer login, billing or hosted database in the generated product. Marketing assets are drafts; publishing, payments, outreach and other external actions remain under founder control. The development team, provider adapters and compiler can be extended with additional tested product types.

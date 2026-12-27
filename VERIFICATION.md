@@ -1,6 +1,6 @@
 # Verification
 
-Run `npm run build`, `npm test` and `npm run doctor` with Node 24. The release suite includes 58 tests. Hosted tests use simulated service responses. No real accounts, purchases or vendor inference are needed. GitHub Actions additionally builds the Docker image and exercises the optional isolated runner.
+Run `npm run build`, `npm test` and `npm run doctor` with Node 24. The release suite includes 70 tests. Hosted tests use simulated service responses. No real accounts, purchases or vendor inference are needed. GitHub Actions additionally builds the Docker image and exercises the optional isolated runner.
 
 ## Staging exercise
 
@@ -10,3 +10,5 @@ Run `npm run build`, `npm test` and `npm run doctor` with Node 24. The release s
 - Run both models of planning with a real provider. Review 5 of 12 roles, restart at review, then approve. Check citations against Tavily sources when opted in. Test invalid model output, timeout, cancellation, retry and quota exhaustion. Compare reported usage to vendor logs.
 - Exercise the entire billing sandbox described in RELEASE.md. Verify that paid access only follows a confirmed paid cycle, and wrong amounts and invalid webhooks fail.
 - Rehearse backup restoration in isolation. Check health and readiness, storage alerts, provider budgets, request throttling, service restart and rollback. Record evidence for the release commit.
+
+- Build an automatic 12-role web MVP, verify the extra step persists, try the interactive preview, edit and delete a record, search and export data, then inspect the product ZIP. The compiler validates the schema and checks CRUD logic and JS syntax; this is not a claim of exhaustive browser or security testing.

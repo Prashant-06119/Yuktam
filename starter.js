@@ -65,7 +65,8 @@ const Starter=(()=>{
     }
   }
   // Store-only ZIP with a fixed set of UTF-8 text files.
-  function archive(...args){
+  function archive(...args){return zip(files(...args))}
+  function zip(entries){
     const enc=new TextEncoder(),body=[],directory=[]
     let offset=0
     function record(n,fields){
@@ -73,7 +74,7 @@ const Starter=(()=>{
       for(const [pos,value,len] of fields)view[len===4?'setUint32':'setUint16'](pos,value,true)
       return bytes
     }
-    for(const [name,value] of Object.entries(files(...args))){
+    for(const [name,value] of Object.entries(entries)){
       const label=enc.encode(name),bytes=enc.encode(value)
       let crc=-1
       for(const b of bytes){
@@ -88,6 +89,6 @@ const Starter=(()=>{
     const count=directory.length/2,size=directory.reduce((n,x)=>n+x.length,0)
     return new Blob([...body,...directory,record(22,[[0,0x06054b50,4],[8,count],[10,count],[12,size,4],[16,offset,4]])],{type:'application/zip'})
   }
-  return {files,archive}
+  return {files,archive,zip}
 })()
 if(typeof module!=='undefined')module.exports=Starter
