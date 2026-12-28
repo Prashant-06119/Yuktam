@@ -47,7 +47,7 @@ function selectPath(v){
 }
 $('fast').onclick=()=>selectPath(false)
 $('full').onclick=()=>selectPath(true)
-$('privateAuto').onchange=mode
+$('privateAuto').onchange=$('customAuto').onchange=mode
 function mode(){
   useModel=!!(config.model&&(!config.cloud||config.email))
   $('fast').setAttribute('aria-pressed',String(!full))
@@ -55,7 +55,8 @@ function mode(){
 
   $('webLabel').hidden=!(useModel&&config.search)
   $('privateAutoLabel').hidden=!(full&&useModel)
-  const privateOnly=full&&$('privateAuto').checked
+  $('customAutoLabel').hidden=!(full&&useModel&&config.serverless)
+  const privateOnly=full&&($('privateAuto').checked||$('customAuto').checked&&config.serverless)
   if(privateOnly){$('autoPublish').checked=false;$('growthAuto').checked=false}
   $('autoPublishLabel').hidden=privateOnly||!(full&&useModel&&config.autolaunch)
   $('growthAutoLabel').hidden=privateOnly||!(full&&useModel&&config.background)
@@ -254,6 +255,8 @@ function render(){
     a.append(button('Build web MVP',()=>resume('venture'),'primary'))
 
   }
+  if(r.customPending)d.append(el('p','Generating original application source files. No generated code will be executed on the server.','warn'))
+  if(r.customNotice&&!r.customPending)d.append(el('p',r.customNotice))
   if(r.venture){
     const v=Venture.validate(r.venture)
     const card=el('section',null,'product-result')
@@ -261,6 +264,7 @@ function render(){
     v.collections.forEach(c=>card.append(el('strong',c.name),el('p',c.fields.map(f=>f.label).join(' · '))))
     card.append(el('strong','Automated checks'),el('p',r.ventureChecks.join(' · ')),el('strong','Launch experiment'),el('p',v.launch.experiment),el('p',v.launch.metric))
     d.append(card)
+    if(r.status==='complete'&&config.serverless)a.append(button('Open Code Studio →',()=>{location.href='/code-studio?id='+encodeURIComponent(r.id)},'primary'))
     if(r.status==='complete')a.append(button('Open Product Studio →',()=>{location.href='/product-studio?id='+encodeURIComponent(r.id)},'primary'))
     if(location.protocol!=='file:')a.append(button('Open interactive preview',()=>{sessionStorage.setItem('yuktam-preview',JSON.stringify({spec:v,id:r.id}));location.href='/product-preview'},'primary'))
     a.append(button('Download local product ZIP',()=>download('yuktam-product.zip',Starter.zip(Venture.files(v,r.id,Forge.report(r),r.ventureChecks)),'application/zip'),'primary'))
@@ -336,7 +340,7 @@ form.onsubmit=e=>{
     const b=read()
     $('start').disabled=true
     try{
-      show(await api('runs','POST',{...b,workforce:full,ventureAuto:full,privateAuto:!!(full&&$('privateAuto').checked),autoPublish:!!(full&&config.autolaunch&&$('autoPublish').checked),growthAuto:!!(full&&config.background&&$('background').checked&&$('growthAuto').checked),background:!!(full&&config.background&&$('background').checked),search:config.search&&$('web').checked}))
+      show(await api('runs','POST',{...b,workforce:full,ventureAuto:full,customAuto:!!(full&&config.serverless&&$('customAuto').checked),privateAuto:!!(full&&$('privateAuto').checked),autoPublish:!!(full&&config.autolaunch&&$('autoPublish').checked),growthAuto:!!(full&&config.background&&$('background').checked&&$('growthAuto').checked),background:!!(full&&config.background&&$('background').checked),search:config.search&&$('web').checked}))
 
       $('results').scrollIntoView({block:'nearest'})
     }finally{$('start').disabled=false}

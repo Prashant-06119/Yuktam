@@ -147,7 +147,7 @@ test('All pages, deep links and bundled media resolve without network dependenci
  const {host}=await server(t,{})
  const pages=['/founder','/workforce',...fs.readdirSync('studio',{recursive:true}).filter(p=>p.endsWith('.html')&&!/^(projects|journal)[\\/]/.test(p)&&p!=='workforce.html').map(p=>p==='index.html'?'/studio':p==='home.html'?'/':'/'+p.slice(0,-5).replaceAll('\\','/'))]
  const assets=new Set()
- assert.equal(pages.length,22)
+ assert.equal(pages.length,24)
  for(const path of pages){
    const r=await native(host+path)
    assert.equal(r.status,200,path)
@@ -196,6 +196,8 @@ test('Public assets use CSP, compression and cache validation, workspace is excl
  assert.equal(map.match(/<loc>/g).length,12)
  assert.ok(!map.includes('/founder'))
  assert.ok(!map.includes('/workforce'))
+ assert.ok(!map.includes('/code-studio'))
+ assert.ok(!map.includes('/sandbox-preview'))
  assert.match(await(await native(host+'/robots.txt')).text(),/Disallow: \//)
  for(const path of ['/js/../server.js','/studio/aliases.json','/.env.example','/cloud.js','/not-found'])assert.equal((await native(host+path)).status,404)
 })

@@ -4,6 +4,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,file),'utf8')
 function source(){
   const files={
     'server.js':read('product-server.js'),
+    'yuktam-api.js':read('custom-api.js'),
     'venture.js':read('venture.js'),
     'hosted-product.js':read('studio/js/hosted-product.js'),
     'index.html':read('studio/app.html').replace('<html lang="en"','<html lang="en" data-standalone="true"'),

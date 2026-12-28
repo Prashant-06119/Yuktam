@@ -103,3 +103,15 @@ database and synthetic accounts: authentication, CRUD, invalid import, stale
 revisions, isolation and logout. No third-party services or keys are needed for
 these tests. This is not a substitute for real browser, accessibility, load,
 or security testing. No arbitrary model-generated code is executed.
+
+## Agency Agents and custom Code Studio
+
+The cloud workforce uses adapted specialist playbooks from Agency Agents (pinned sources and license in `third-party/`). The 12 role graph and model call limits remain intact.
+
+From the workforce, select **Also generate private custom code** (optional extra calls) or open **Code Studio** after completing a product. The connected AI writes original HTML, CSS and JavaScript against the product's validated record schema. The server validates bounded source files and retries invalid responses once. Source editing, AI revisions, revision restore and export are persistent in the existing owner-scoped project row. No database migration is needed.
+
+Preview runs only when requested, inside an opaque-origin sandbox with temporary records and a restrictive content security policy. It is a browser isolation boundary, not a general-purpose compute container. Never enter secrets or real customer records; infinite loops may interfere with the browser tab. Runtime error detection can initiate a user-approved AI repair. Syntax/format checks alone are not proof of functionality.
+
+The full-stack ZIP includes the original custom frontend and fixed Node/SQLite authentication and validated records API. Unzip, run npm test, then npm start; sign in at /workspace and open /custom. Review generated source and run acceptance tests before independently hosting it. Managed Yuktam publishing still publishes the structured Product Studio app, not unreviewed arbitrary code. No raw backend code, shell commands, external dependency installation or arbitrary code execution on the hosting server.
+
+Optional browser release test: install playwright-core and Chromium in an isolated test environment, set PLAYWRIGHT_MODULE and CHROMIUM, then run `node custom-browser-smoke.cjs`. The smoke test exercises a fixture app, not live model generation.

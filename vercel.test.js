@@ -109,7 +109,7 @@ function fixture(t){
       const role=roles.find(x=>prompt.startsWith('You are YUKTAM: '+x.name+'.'))
       const i=F.roles.findIndex(x=>prompt.startsWith('You are YUKTAM’s '+x[0]+'.'))
       const fields=role?.fields||F.fields[i]
-      const out=prompt.startsWith('You are the Yuktam growth specialist')?{headline:'Improved headline',description:'Clearer existing product description',insight:'Feedback suggests clearer onboarding.',email:'Draft invitation',social:'Draft social copy',experiment:'Test with willing customers.'}:prompt.startsWith('Generate a realistic')?require('./venture').sample({brief}):fields?Object.fromEntries(fields.map(x=>[x,'Fixture'])):require('./builder').sample({brief})
+      const out=prompt.startsWith('You are the Yuktam custom product engineer')?require('./custom-code-fixture'):prompt.startsWith('You are the Yuktam growth specialist')?{headline:'Improved headline',description:'Clearer existing product description',insight:'Feedback suggests clearer onboarding.',email:'Draft invitation',social:'Draft social copy',experiment:'Test with willing customers.'}:prompt.startsWith('Generate a realistic')?require('./venture').sample({brief}):fields?Object.fromEntries(fields.map(x=>[x,'Fixture'])):require('./builder').sample({brief})
       return Response.json({choices:[{message:{content:JSON.stringify(out)}}]})
     }
     throw Error('Unexpected network request')
@@ -436,4 +436,39 @@ test('Explicit private autonomy finishes all twelve roles and product QA without
   assert.equal(run.steps.length,12);assert.equal(run.usage.length,13)
   assert.equal(run.publishPending,undefined);assert.ok(run.venture)
   assert.match(run.ventureChecks.join(' '),/Atomic import/)
+})
+
+test('Custom code queue, revision, tenant isolation, stale edits and cancellation use durable run state',async t=>{
+ fixture(t)
+ const cookie=(await call('auth/login',{email:'founder@example.org',password:'testing123'})).headers['Set-Cookie']
+ const other=(await call('auth/login',{email:'other@example.org',password:'testing123'},'',{...env,BETA_EMAILS:''})).headers['Set-Cookie']
+ const imported=await call('runs/import',{id:require('node:crypto').randomUUID(),brief,venture:require('./venture').sample({brief})},cookie)
+ assert.equal(imported.status,201)
+ const base='runs/'+imported.data.id,rev=imported.data.rev
+ assert.equal((await call(base+'/custom-build',{rev,instruction:'Build custom app',confirm:false},cookie)).status,400)
+ assert.equal((await call(base+'/custom-build',{rev,instruction:'Build custom app',confirm:true},other,{...env,BETA_EMAILS:''})).status,404)
+ const q=await call(base+'/custom-build',{rev,instruction:'Build custom app',confirm:true},cookie)
+ assert.equal(q.status,200);assert.equal(q.data.status,'running')
+ const done=await call(base+'/advance',{rev:q.data.rev},cookie)
+ assert.equal(done.status,200);assert.equal(done.data.status,'complete');assert.equal(done.data.custom.revision,1);assert.equal(done.data.usage.length,1)
+ assert.equal((await call(base+'/custom-save',{rev,files:done.data.custom.files},cookie)).status,409)
+ const saved=await call(base+'/custom-save',{rev:done.data.rev,files:{...done.data.custom.files,css:'main{color:blue}'}},cookie)
+ assert.equal(saved.status,200);assert.equal(saved.data.custom.revision,2)
+ const restored=await call(base+'/custom-restore',{rev:saved.data.rev,revision:1},cookie)
+ assert.equal(restored.status,200);assert.deepEqual(restored.data.custom.files,done.data.custom.files)
+ const next=await call(base+'/custom-build',{rev:restored.data.rev,instruction:'Make it responsive',confirm:true},cookie)
+ const cancel=await call(base+'/cancel',{},cookie)
+ assert.equal(next.data.status,'running');assert.equal(cancel.data.status,'complete');assert.deepEqual(cancel.data.custom.files,restored.data.custom.files)
+})
+
+test('Opt-in private custom build follows the twelve roles and checked product without automatic publishing',async t=>{
+ fixture(t)
+ const cookie=(await call('auth/login',{email:'founder@example.org',password:'testing123'})).headers['Set-Cookie']
+ const send=async(route,body)=>{const r=await call(route,body,cookie);assert.ok(r.status<300,JSON.stringify(r.data));return r.data}
+ let run=await send('runs',{...brief,workforce:true,ventureAuto:true,privateAuto:true,customAuto:true,autoPublish:true,growthAuto:true})
+ for(let i=0;i<14;i++){
+   assert.equal(run.status,'running')
+   run=await send('runs/'+run.id+'/advance',{rev:run.rev})
+ }
+ assert.equal(run.status,'complete');assert.equal(run.usage.length,14);assert.equal(run.custom.revision,1);assert.equal(run.autoPublish,false);assert.equal(run.publishPending,undefined)
 })

@@ -1,0 +1,54 @@
+{
+  "ceo": {
+    "path": "specialized/agents-orchestrator.md",
+    "sha": "9d62d814d3c5153ef7b403bb4ecba2e9dc21f8ae"
+  },
+  "market": {
+    "path": "product/product-trend-researcher.md",
+    "sha": "3f33f9406a60fd38e10d1075ba0bb82d36822e80"
+  },
+  "competitor": {
+    "path": "product/product-trend-researcher.md",
+    "sha": "3f33f9406a60fd38e10d1075ba0bb82d36822e80"
+  },
+  "strategy": {
+    "path": "support/support-finance-tracker.md",
+    "sha": "961cbecc28a320fccef294253dca8c8949c4569a"
+  },
+  "product": {
+    "path": "product/product-manager.md",
+    "sha": "6a617be2dbf1a1321b23b0b40e693041a1178cbe"
+  },
+  "design": {
+    "path": "design/design-ui-designer.md",
+    "sha": "6744e81bf2d64a4b22881eace74d8438045dca6e"
+  },
+  "developer": {
+    "path": "engineering/engineering-frontend-developer.md",
+    "sha": "7fc1a355bf6cc53b5f2b8b58db52ae2860fc0616"
+  },
+  "qa": {
+    "path": "testing/testing-test-automation-engineer.md",
+    "sha": "59650291b60ed280f8f5d5da69f15fec2aea3dca"
+  },
+  "security": {
+    "path": "security/security-architect.md",
+    "sha": "8a36aadd070f30b7324964815401cc533563447f"
+  },
+  "devops": {
+    "path": "engineering/engineering-devops-automator.md",
+    "sha": "7fc31412e10eb5985e79cc3581ee1e42b5b6a7de"
+  },
+  "marketing": {
+    "path": "marketing/marketing-seo-specialist.md",
+    "sha": "35cb5e3c0a7f285d2669176ad03a2ed11252e176"
+  },
+  "growth": {
+    "path": "marketing/marketing-growth-hacker.md",
+    "sha": "b5c20e59d361b19f277ee1410ce4ec985edde4c7"
+  },
+  "backend": {
+    "path": "engineering/engineering-backend-architect.md",
+    "sha": "e9272ed505b03f8487fc78715d69847b9a7c0d06"
+  }
+}

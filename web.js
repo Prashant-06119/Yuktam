@@ -10,7 +10,7 @@ function website(origin){
    if(!type)return
    const stat=fs.statSync(filename)
    let buffer
-   if(ext==='.html'&&origin){
+   if(ext==='.html'&&origin&&!['/sandbox-preview','/code-studio'].includes(route)){
      const canonical=origin+encodeURI(route)
      const meta='<link rel="canonical" href="'+canonical+'"><meta property="og:url" content="'+canonical+'"><meta property="og:image" content="'+origin+'/media/poster.jpg">'
      buffer=Buffer.from(fs.readFileSync(filename,'utf8').replace('</head>',meta+'</head>'))
@@ -28,9 +28,9 @@ function website(origin){
  const pack=Buffer.from(require('./product-pack')())
  files.set('/product-export.js',{type:'text/javascript',buffer:pack,size:pack.length,etag:'W/"'+require('node:crypto').createHash('sha256').update(pack).digest('hex')+'"'})
  files.set('/workforce',files.get('/founder'))
- const paths=[...files].filter(([p,d])=>d.type==='text/html'&&p!=='/founder'&&p!=='/workforce'&&!['/studio','/login','/signup','/dashboard','/settings','/product-preview','/product-studio','/app'].includes(p)).map(([p])=>p)
+ const paths=[...files].filter(([p,d])=>d.type==='text/html'&&p!=='/founder'&&p!=='/workforce'&&!['/studio','/login','/signup','/dashboard','/settings','/product-preview','/product-studio','/code-studio','/sandbox-preview','/app'].includes(p)).map(([p])=>p)
  const extra={
-   '/robots.txt':['text/plain',origin?'User-agent: *\nDisallow: /api/\nDisallow: /product-studio\nDisallow: /founder\nDisallow: /workforce\nSitemap: '+origin+'/sitemap.xml':'User-agent: *\nDisallow: /'],
+   '/robots.txt':['text/plain',origin?'User-agent: *\nDisallow: /api/\nDisallow: /product-studio\nDisallow: /code-studio\nDisallow: /sandbox-preview\nDisallow: /founder\nDisallow: /workforce\nSitemap: '+origin+'/sitemap.xml':'User-agent: *\nDisallow: /'],
    '/sitemap.xml':['application/xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+paths.map(p=>'<url><loc>'+(origin||'http://127.0.0.1:4178')+encodeURI(p)+'</loc></url>').join('')+'</urlset>']
  }
  return function serve(req,res,pathname){
@@ -51,6 +51,10 @@ function website(origin){
     'Permissions-Policy':'camera=(), microphone=(), geolocation=()',
     'Cache-Control':d.type==='text/html'?'no-store':text?'public, max-age=0, must-revalidate':'public, max-age=86400',
     ETag:d.etag,Vary:'Accept-Encoding'
+   }
+   if(route==='/sandbox-preview'){
+     headers['Content-Security-Policy']="sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
+     headers['X-Frame-Options']='SAMEORIGIN'
    }
    if(origin)headers['Strict-Transport-Security']='max-age=31536000'
    if(req.headers['if-none-match']===d.etag&&d.type!=='text/html'){res.writeHead(304,headers);res.end();return true}

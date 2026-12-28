@@ -139,6 +139,8 @@ async function init(){
  if(!/^[a-f0-9-]{36}$/i.test(id||''))return location.replace('/dashboard')
  run=await request('runs/'+id)
  $('return').href='/founder#project='+id
+ $('code-link').href='/code-studio?id='+id
+ $('code-link').hidden=!config.serverless
  if(!run.venture)throw Error('Build a product in Founder before opening Product Studio.')
  $('workspace').hidden=false;populate();if(run.status==='running')pollRun();else msg(draft.notice||'Edit your private draft. No API calls are needed for manual changes.')
  $('ai-note').textContent='Uses your existing AI run budget. Private memory is sent only if you confirm refinement.'

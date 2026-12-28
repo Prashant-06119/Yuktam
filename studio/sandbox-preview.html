@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"><title>Private code sandbox</title></head>
+<body><p>Waiting for preview.</p>
+<script>
+'use strict';
+let used=false;
+const report=(kind)=>parent.postMessage({type:'yuktam-sandbox-result',kind},'*');
+window.addEventListener('error',()=>report('runtime-error'));
+window.addEventListener('unhandledrejection',()=>report('runtime-error'));
+window.addEventListener('message',event=>{
+ if(window.origin!=='null'||window===parent||used||event.source!==parent||event.data?.type!=='yuktam-sandbox-start')return;
+ // An opaque sandbox origin cannot read founder cookies or storage. Only synthetic records enter.
+ const {files,spec}=event.data;
+ if(!files||!Array.isArray(spec?.collections)||spec.collections.length>5)return;
+ used=true;
+ let state={rev:null,rows:spec.collections.map(()=>[])},seq=0;
+ const clone=x=>structuredClone(x);
+ window.Yuktam=Object.freeze({
+   schema:async()=>clone(spec),
+   records:async()=>clone(state),
+   change:async({rev,collection,op,id,values})=>{
+     if(rev!==state.rev||!Number.isInteger(collection)||!state.rows[collection])throw Error('Refresh records.');
+     const c=spec.collections[collection],rows=state.rows[collection],index=rows.findIndex(r=>r.id===id);
+     if(!['add','edit','delete'].includes(op)||(op!=='add'&&index<0))throw Error('Invalid record operation.');
+     if(op!=='delete'&&(!Array.isArray(values)||values.length!==c.fields.length||JSON.stringify(values).length>10000))throw Error('Invalid values.');
+     if(op==='add'){if(rows.length>=120)throw Error('Preview limit.');rows.push({id:crypto.randomUUID(),values:clone(values)});}
+     else if(op==='edit')rows[index].values=clone(values);else rows.splice(index,1);
+     state.rev=String(++seq);return clone(state);
+   },
+   signIn:()=>{throw Error('Preview uses temporary records. Sign in on the exported app.');}
+ });
+ const style=document.createElement('style');style.textContent=files.css;document.head.append(style);
+ document.body.innerHTML=files.html;
+ const script=document.createElement('script');script.textContent=files.js;document.body.append(script);
+ report('loaded');
+},{once:false});
+report('ready');
+</script></body></html>

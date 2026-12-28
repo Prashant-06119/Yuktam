@@ -33,9 +33,10 @@ function create({spec,file='product.sqlite',origin='',assets=__dirname}={}){
       const expected=origin||'http://127.0.0.1:'+app.address().port
       if(req.headers.host!==new URL(expected).host||req.headers.origin&&req.headers.origin!==expected||req.headers['sec-fetch-site']==='cross-site')error(403,'Request origin refused.')
       const url=new URL(req.url,expected),route=url.pathname,get=req.method==='GET',post=req.method==='POST'
-      const paths={'/':'index.html','/venture.js':'venture.js','/js/hosted-product.js':'hosted-product.js','/style.css':'style.css','/privacy':'privacy.html'}
+      const paths={'/':fs.existsSync(path.join(assets,'custom.html'))?'custom.html':'index.html','/workspace':'index.html','/custom':'custom.html','/custom.css':'custom.css','/custom.js':'custom.js','/yuktam-api.js':'yuktam-api.js','/venture.js':'venture.js','/js/hosted-product.js':'hosted-product.js','/style.css':'style.css','/privacy':'privacy.html'}
       if(get&&Object.hasOwn(paths,route)){
         const f=paths[route],type=f.endsWith('.js')?'text/javascript':f.endsWith('.css')?'text/css':'text/html'
+        if(!fs.existsSync(path.join(assets,f)))error(404,'Not found.')
         return send(200,fs.readFileSync(path.join(assets,f)),type)
       }
       if(get&&route==='/health')return send(200,{ok:true})
