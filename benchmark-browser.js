@@ -18,5 +18,6 @@ async function main(){
   finally{fs.rmSync(dir,{recursive:true,force:true})}
  }
  fs.writeFileSync(path.join(root,'results.json'),JSON.stringify(results,null,2));console.log(JSON.stringify(results,null,2))
+ if(!results.some(row=>row.browser?.passed===true))throw Error('No generated project passed the browser benchmark.')
 }
 if(require.main===module)main().catch(()=>{console.error('Benchmark browser evaluation could not finish.');process.exitCode=1})

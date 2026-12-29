@@ -25,7 +25,7 @@ test('Nemotron structured mode, fenced JSON and safe provider diagnostics',()=>{
     assert.equal(P.describeFailure(200),null)
 })
 test('free-only routing is gated, price-capped and model-specific',()=>{
- const P=require('./providers'),glm='z-ai/glm-5.3-20260816:free',ultra='nvidia/nemotron-3-ultra-550b-a55b:free'
+ const P=require('./providers'),glm='z-ai/glm-5.3:free',ultra='nvidia/nemotron-3-ultra-550b-a55b:free'
  const env={OPENROUTER_API_KEY:'test',OPENROUTER_MODEL:'paid',OPENROUTER_FREE_MODELS:glm+','+ultra,NVIDIA_MODEL:'existing',NVIDIA_API_KEY:'existing'}
  assert.deepEqual(P.routes(env).map(p=>p.model),['existing'])
  const enabled={...env,OPENROUTER_FREE_APPROVED:'yes',ROUTE_DEVELOPER:'OPENROUTER:'+ultra+',OPENROUTER:'+glm+',NVIDIA'}

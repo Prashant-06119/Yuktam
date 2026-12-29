@@ -2,7 +2,7 @@
 const specs=[['GEMINI','https://generativelanguage.googleapis.com/v1beta/openai'],['GROQ','https://api.groq.com/openai/v1'],['NVIDIA','https://integrate.api.nvidia.com/v1'],['OPENROUTER','https://openrouter.ai/api/v1'],['OLLAMA','http://127.0.0.1:11434/v1']]
 // Exact free catalog variants only. Keep this list explicit: aliases and paid fallbacks are not allowed.
 const freeModels=Object.freeze({
-  'z-ai/glm-5.3-20260816:free':true,
+  'z-ai/glm-5.3:free':true,
   'nvidia/nemotron-3-ultra-550b-a55b:free':false,
   'nvidia/nemotron-3.5-lightning:free':false,
   'particle-ai/particle-1:free':true,
@@ -74,6 +74,7 @@ function parseCompletion(content){
   return JSON.parse(fenced?fenced[1]:clean)
 }
 function describeFailure(status){
+  if(status===404)return 'The selected model or an eligible provider endpoint is unavailable. Check the current model catalog.'
   if(status===410)return 'The configured AI model has been retired. Select an available model and retry.'
   if(status===401||status===403)return 'AI provider access denied. Check server credentials and model access.'
   if(status===429)return 'AI provider rate limit or quota reached. Wait or check quota before retrying.'

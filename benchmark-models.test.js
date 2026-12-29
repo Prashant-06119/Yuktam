@@ -18,3 +18,8 @@ test('truncation and HTTP failure do not manufacture successful benchmark result
  const denied=await B.evaluate(model,'x',B.tasks[1],async()=>new Response('secret body',{status:429}))
  assert.equal(denied.report.status,429);assert.ok(!JSON.stringify(denied).includes('secret body'))
 })
+test('404 diagnostics classify without leaking upstream payload',async()=>{
+ const r=await B.evaluate('particle-ai/particle-1:free','test-key',B.tasks[0],async()=>new Response(JSON.stringify({error:{message:'No endpoints found for model. Secret test value'}}),{status:404}))
+ assert.equal(r.report.error,'No eligible provider endpoint')
+ assert.ok(!JSON.stringify(r).includes('Secret test value'))
+})
