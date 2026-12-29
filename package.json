@@ -12,6 +12,7 @@
     "backup":"node --env-file-if-exists=.env maintenance.js backup",
     "doctor":"node --env-file-if-exists=.env setup.js",
     "check:connections":"node --env-file-if-exists=.env verify-connections.js",
-    "models":"node --env-file-if-exists=.env setup.js models"
+    "models":"node --env-file-if-exists=.env setup.js models",
+    "benchmark:models":"node --env-file-if-exists=.env benchmark-models.js"
   }
 }

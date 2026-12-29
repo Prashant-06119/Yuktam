@@ -53,7 +53,7 @@ function makeAdapter(routes, options = {}) {
             if (calls >= maxCalls) throw Error('Request budget reached')
             calls++
             if (options.onCall) options.onCall({provider: cfg.provider, model: cfg.model})
-            const response = await request(cfg.url, {method: 'POST', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(cfg.timeout || 90000)]), headers: {'Content-Type': 'application/json', ...(cfg.key ? {Authorization: 'Bearer ' + cfg.key} : {})}, body: JSON.stringify({model: cfg.model, messages: [{role: 'system', content: instruction}, {role: 'user', content: JSON.stringify({brief: input.brief, dependencies: input.dependencies, context: input.context})}], max_tokens: 1200, temperature: 0, response_format: {type: 'json_object'}, stream: false, ...P.completionOptions(cfg)})})
+            const response = await request(cfg.url, {method: 'POST', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(cfg.timeout || 90000)]), headers: {'Content-Type': 'application/json', ...(cfg.key ? {Authorization: 'Bearer ' + cfg.key} : {})}, body: JSON.stringify({model: cfg.model, messages: [{role: 'system', content: instruction}, {role: 'user', content: JSON.stringify({brief: input.brief, dependencies: input.dependencies, context: input.context})}], max_tokens: 1200, temperature: 0, ...P.responseFormat(cfg,{type: 'json_object'}), stream: false, ...P.completionOptions(cfg)})})
             if (!response.ok || !response.body) {options.onResult?.(response.status,null,cfg);throw Error('Provider unavailable')}
             const chunks = []
             let bytes = 0

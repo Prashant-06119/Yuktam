@@ -28,7 +28,7 @@ async function generate(i,context,run,cfg,signal){
   const response=await fetch(cfg.url,{method:'POST',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(cfg.timeout)]),
     headers:{'Content-Type':'application/json',...(cfg.key?{Authorization:'Bearer '+cfg.key}:{})},
     body:JSON.stringify({model:cfg.model,messages:[{role:'system',content:instruction},{role:'user',content:JSON.stringify(context)}],
-      max_tokens:i===9?7000:i===8?1200:i===7?4000:i===6?2200:850,response_format:format,temperature:0,stream:false,...P.completionOptions(cfg)})})
+      max_tokens:i===9?7000:i===8?1200:i===7?4000:i===6?2200:850,...P.responseFormat(cfg,format),temperature:0,stream:false,...P.completionOptions(cfg)})})
   record.httpStatus=response.status
   if(!response.ok){throw Error('Provider HTTP '+response.status+'. Check your server settings or quota.')}
   let bytes=0,parts=[]
@@ -43,7 +43,12 @@ async function generate(i,context,run,cfg,signal){
     if(cfg.inRate!==null&&cfg.outRate!==null)record.usd=(record.input*cfg.inRate+record.output*cfg.outRate)/1000000
   }
   if(result.choices?.[0]?.finish_reason==='length'){record.validation='Model output truncated';throw Error('Model output truncated.')}
-  try{return P.parseCompletion(result.choices?.[0]?.message?.content)}catch{record.validation='Invalid JSON';throw new SyntaxError('Invalid model JSON.')}
+  let parsed
+  try{parsed=P.parseCompletion(result.choices?.[0]?.message?.content)}catch{record.validation='Invalid JSON';throw new SyntaxError('Invalid model JSON.')}
+  // A malformed project is a provider failure for routing purposes. The normal
+  // custom build stage still validates the winner and handles correction/retry.
+  if(i===9&&cfg.freeOnly){try{require('./custom-code').normalize(parsed)}catch{record.validation='Invalid custom project';throw Error('Invalid custom project.')}}
+  return parsed
 }
 const Builder=require('./builder')
 const Venture=require('./venture')
@@ -61,7 +66,7 @@ async function raw(req,max=36000){
 }
 function createServer(env=process.env,file=env.DB_PATH||path.join(__dirname,'founder.sqlite'),workforceAskFactory){
   const original=config(env),routes=P.routes(env)
-  if(!routes.length&&original.model)routes.push(original)
+  if(!routes.length&&original.model&&!(env.OPENROUTER_FREE_APPROVED==='yes'&&env.OPENROUTER_FREE_MODELS?.trim()))routes.push(original)
   const mode=routes.map(p=>p.model+' @ '+p.provider).join(' / ')
   const cloud=supabase(env),origin=env.PUBLIC_ORIGIN?.replace(/\/$/,'')
   if(origin&&(!cloud.enabled||!/^https:\/\/[a-zA-Z0-9.-]+$/.test(origin)))throw Error('Hosted mode requires Supabase and a canonical HTTPS PUBLIC_ORIGIN.')

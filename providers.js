@@ -1,12 +1,40 @@
 'use strict'
 const specs=[['GEMINI','https://generativelanguage.googleapis.com/v1beta/openai'],['GROQ','https://api.groq.com/openai/v1'],['NVIDIA','https://integrate.api.nvidia.com/v1'],['OPENROUTER','https://openrouter.ai/api/v1'],['OLLAMA','http://127.0.0.1:11434/v1']]
-function routes(env){return specs.filter(([n])=>env[n+'_MODEL']&&(n==='OLLAMA'||env[n+'_API_KEY'])).map(([n,url])=>({url:url+'/chat/completions',model:env[n+'_MODEL'],key:env[n+'_API_KEY'],provider:n,inRate:rate(env[n+'_INPUT_RATE']),outRate:rate(env[n+'_OUTPUT_RATE']),timeout:90000}))}
+// Exact free catalog variants only. Keep this list explicit: aliases and paid fallbacks are not allowed.
+const freeModels=Object.freeze({
+  'z-ai/glm-5.3-20260816:free':true,
+  'nvidia/nemotron-3-ultra-550b-a55b:free':false,
+  'nvidia/nemotron-3.5-lightning:free':false,
+  'particle-ai/particle-1:free':true,
+  'recursive/flint-v1.1:free':true
+})
+function freeRoute(model,key){
+  if(!Object.hasOwn(freeModels,model)||!key)throw Error('Expected an allowlisted free model and OpenRouter key.')
+  return {url:'https://openrouter.ai/api/v1/chat/completions',model,key,provider:'OPENROUTER',freeOnly:true,inRate:0,outRate:0,timeout:90000}
+}
+function routes(env){
+  const result=[]
+  const strictFree=env.OPENROUTER_FREE_APPROVED==='yes'&&!!env.OPENROUTER_FREE_MODELS?.trim()
+  for(const [n,url] of specs){
+    if(strictFree&&n!=='OPENROUTER')continue // No legacy paid/unknown provider fallback.
+    if(n==='OPENROUTER'&&env.OPENROUTER_FREE_MODELS?.trim()){
+      // Operator must independently verify commercial terms and live quality.
+      const models=[...new Set(env.OPENROUTER_FREE_MODELS.split(',').map(s=>s.trim()))]
+      if(env.OPENROUTER_FREE_APPROVED==='yes'&&env.OPENROUTER_API_KEY&&models.length<=3&&models.every(m=>Object.hasOwn(freeModels,m))){
+        result.push(...models.map(m=>({...freeRoute(m,env.OPENROUTER_API_KEY),commercial:true})))
+      }
+      continue // Never fall back to a legacy paid OpenRouter ID.
+    }
+    if(env[n+'_MODEL']&&(n==='OLLAMA'||env[n+'_API_KEY']))result.push({url:url+'/chat/completions',model:env[n+'_MODEL'],key:env[n+'_API_KEY'],provider:n,inRate:rate(env[n+'_INPUT_RATE']),outRate:rate(env[n+'_OUTPUT_RATE']),timeout:90000})
+  }
+  return result
+}
 async function fallback(list,call,signal){let last;for(const p of list){if(signal?.aborted)throw Error('Cancelled.');try{return await call(p)}catch(e){last=e;if(signal?.aborted)throw e}}throw last||Error('No model configured.')}
 function rate(x){return x?.trim()&&Number.isFinite(+x)&&+x>=0?+x:null}
 function order(routes,i,env){
   const role=['RESEARCH','PRODUCT','PRICING','LAUNCH','COPY','DEVELOPER','DEVELOPER','DEVELOPER','LAUNCH','DEVELOPER'][i]
   const prefs=(env['ROUTE_'+role]||'').toUpperCase().split(',').map(s=>s.trim())
-  const pos=p=>prefs.includes(p.provider)?prefs.indexOf(p.provider):100
+  const pos=p=>{const exact=prefs.indexOf((p.provider+':'+p.model).toUpperCase()),provider=prefs.indexOf(p.provider);return exact>=0?exact:provider>=0?provider:100}
   return [...routes].sort((a,b)=>pos(a)-pos(b))
 }
 async function research(brief,key,signal){
@@ -31,9 +59,14 @@ if(!response.body)throw Error('Empty research response')
   return hits
 }
 function completionOptions(cfg){
-  return cfg.provider==='NVIDIA'&&/^nvidia\/nemotron-3\.5-(?:lightning|super)/i.test(cfg.model)
+  if(cfg.freeOnly){
+    if(cfg.provider!=='OPENROUTER'||!Object.hasOwn(freeModels,cfg.model))throw Error('Invalid free model route.')
+    return {provider:{allow_fallbacks:false,require_parameters:true,max_price:{prompt:0,completion:0,request:0,image:0},...(cfg.commercial?{data_collection:'deny',zdr:true}:{})}}
+  }
+  return cfg.provider==='NVIDIA' &&/^nvidia\/nemotron-3\.5-(?:lightning|super)/i.test(cfg.model)
     ? {chat_template_kwargs:{enable_thinking:false}} : {}
 }
+function responseFormat(cfg,format){return cfg.freeOnly&&freeModels[cfg.model]===false?{}:{response_format:format}}
 function parseCompletion(content){
   if(typeof content!=='string')throw Error('Missing model output')
   const clean=content.replace(/^\uFEFF/,'').trim()
@@ -48,4 +81,4 @@ function describeFailure(status){
   if(status>=500)return 'AI provider temporarily unavailable. Try again later.'
   return null
 }
-module.exports={specs,routes,fallback,research,order,completionOptions,parseCompletion,describeFailure}
+module.exports={specs,freeModels,freeRoute,responseFormat,routes,fallback,research,order,completionOptions,parseCompletion,describeFailure}

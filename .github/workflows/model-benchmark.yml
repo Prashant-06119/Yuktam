@@ -1,0 +1,66 @@
+name: Free model evaluation
+on:
+  workflow_dispatch:
+  push:
+    branches: [founder-saas-rc]
+    paths: ['.github/workflows/model-benchmark.yml']
+permissions:
+  contents: read
+concurrency:
+  group: free-model-evaluation
+  cancel-in-progress: false
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    outputs:
+      evaluated: ${{ steps.eval.outputs.evaluated }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Evaluate synthetic tasks using exact free endpoints
+        id: eval
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "No evaluation key configured. Add OPENROUTER_API_KEY as a repository Actions secret and rerun this job."
+            echo "evaluated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node benchmark-models.js --live
+          echo "evaluated=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.eval.outputs.evaluated == 'true'
+        with:
+          name: synthetic-model-outputs
+          path: benchmark-results/
+          retention-days: 3
+  browser:
+    needs: inference
+    if: needs.inference.outputs.evaluated == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-model-outputs
+          path: benchmark-results
+      - run: npm install --ignore-scripts --no-save --package-lock=false playwright-core@1.62.1
+      - run: npx --no-install playwright-core install --with-deps chromium
+      # Separate disposable runner; no model keys are injected in this job.
+      - run: node benchmark-browser.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-evaluation-report
+          path: |
+            benchmark-results/results.json
+            benchmark-results/*.png
+          retention-days: 7

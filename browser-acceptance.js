@@ -6,7 +6,7 @@ const fs=require('node:fs'),path=require('node:path'),{once}=require('node:event
 const {testPlan}=require('./custom-project')
 const assert=require('node:assert/strict')
 const ID='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
-async function run({assets=__dirname,create=require('./server'),chromium,executablePath,fixtureNoSandbox=false}={}){
+async function run({assets=__dirname,create=require('./server'),chromium,executablePath,fixtureNoSandbox=false,screenshotPrefix}={}){
   const plan=testPlan(JSON.parse(fs.readFileSync(path.join(assets,'browser-plan.json'),'utf8')))
   const app=create({assets,file:':memory:'});let browser
   try{
@@ -45,6 +45,14 @@ async function run({assets=__dirname,create=require('./server'),chromium,executa
     const isolated=await (await second.request.get(base+'/records')).json()
     assert.ok(isolated.rows.every(c=>c.length===0),'Tenant isolation failed')
     assert.equal(errors,0,'Browser reported uncaught errors')
+    if(screenshotPrefix){
+      const desktop=await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)
+      await page.screenshot({path:screenshotPrefix+'-desktop.png',timeout:8000})
+      await page.setViewportSize({width:375,height:850})
+      const mobile=await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)
+      await page.screenshot({path:screenshotPrefix+'-mobile.png',timeout:8000})
+      return {passed:true,steps:plan.length,persistence:true,isolation:true,desktopFits:desktop,mobileFits:mobile}
+    }
     return {steps:plan.length,persistence:true,isolation:true}
   }finally{await browser?.close();app.close()}
 }

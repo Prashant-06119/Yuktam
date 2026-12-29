@@ -16,3 +16,4 @@ backups/
 
 public/
 .vercel/
+benchmark-results/
