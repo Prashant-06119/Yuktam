@@ -4,6 +4,7 @@
 const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{once}=require('node:events')
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core')
 const {website}=require('./web'),V=require('./venture'),fixture=require('./custom-code-fixture')
+const modular=require('./custom-project').compile(require('./custom-project-fixture'))
 const id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',spec=V.sample({brief:{idea:'Study planner',audience:'Students'}})
 async function main(){
  let run={id,rev:id,venture:spec,status:'complete',usage:[],custom:{files:fixture,spec,revision:1,checks:['Fixture source'],history:[]}}
@@ -56,6 +57,21 @@ async function main(){
    assert.equal(response.status(),200)
    const records=await other.request.get(appUrl+'/api/apps/'+id+'/records');assert.equal((await records.json()).rows[0].length,0)
    assert.ok(errors.every(e=>e==='fixture failure'),JSON.stringify(errors))
+   // Exercise new project UI, synthetic test harness, modular export and
+   // independent external browser acceptance using a real temporary SQLite app.
+   run={...run,custom:{...modular,spec,revision:2,checks:['Modular fixture'],history:[]}}
+   await page.goto(url+'/code-studio?id='+id)
+   await page.getByRole('button',{name:'Run browser checks'}).click()
+   await page.locator('#runtime').filter({hasText:'Synthetic preview checks reported passing'}).waitFor()
+   assert.ok(await page.locator('#file option').count()>=5)
+   const d2=page.waitForEvent('download');await page.getByRole('button',{name:'Full-stack ZIP'}).click()
+   const zip2=path.join(tmp,'modular.zip');await (await d2).saveAs(zip2)
+   const modularDir=path.join(tmp,'modular');fs.mkdirSync(modularDir)
+   require('node:child_process').execFileSync('unzip',['-oq',zip2,'-d',modularDir])
+   assert.equal(fs.readFileSync(path.join(modularDir,'src/styles/theme.css'),'utf8'),modular.project.files[1].content)
+   const checked=await require(path.join(modularDir,'browser-acceptance.js')).run({assets:modularDir,chromium,executablePath:process.env.CHROMIUM,fixtureNoSandbox:true})
+   assert.deepEqual(checked,{steps:4,persistence:true,isolation:true})
+   console.log('PASS: multi-file editor, synthetic browser checks, modular ZIP, independent Playwright checks and persistence')
    console.log('PASS: opaque-origin preview, interactive temporary records, mobile layout, error detection, ZIP download, independent SQLite login, persistent records, tenant separation')
  }finally{await browser?.close();app?.close();server.close();fs.rmSync(tmp,{recursive:true,force:true})}
 }

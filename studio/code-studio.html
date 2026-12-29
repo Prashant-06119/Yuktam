@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Code Studio · Yuktam AI</title><link rel="stylesheet" href="/studio/product-studio.css"><link rel="stylesheet" href="/studio/code-studio.css"></head>
 <body><header class="top"><a class="brand" href="/"><span>Y</span> YUKTAM<sup>AI</sup></a><a href="/dashboard">Workspace</a><a id="return" href="/product-studio">Product Studio</a></header>
-<main><section class="intro"><div><p class="eyebrow">CODE STUDIO</p><h1 id="title">Build your custom app.</h1><p>Generate original source files, refine with AI, run a private preview and export an independent application.</p></div></section>
+<main><section class="intro"><div><p class="eyebrow">CODE STUDIO</p><h1 id="title">Build your custom app.</h1><p>Generate original multi-file projects, refine with AI, test a private preview and export an independent application.</p></div></section>
 <p id="status" role="status">Loading project…</p>
 <section id="workspace" hidden class="code-layout">
-<aside class="panel editor"><h2>Build with AI</h2><p class="muted">Uses the existing project call allowance. The existing approved product defines the backend schema.</p>
+<aside class="panel editor"><h2>Build with AI</h2><p class="muted">Uses the existing project call allowance. The approved product defines the backend schema. New builds can use separate style and script modules.</p>
 <label>What should the app do?<textarea id="instruction" rows="5" maxlength="750" placeholder="Create a premium workspace with…"></textarea></label>
 <button id="generate" class="primary">Generate / revise</button><button id="cancel" hidden>Cancel</button>
 <h2>Source files</h2><label>File<select id="file"><option value="html">custom.html</option><option value="css">custom.css</option><option value="js">custom.js</option></select></label><textarea id="source" aria-label="Source editor" spellcheck="false" rows="16" disabled></textarea>
 <div class="actions"><button id="save" disabled>Save source</button><button id="export" disabled>Full-stack ZIP</button></div>
 <h2>Versions</h2><div id="versions"></div></aside>
-<section class="panel code-view"><div class="preview-toolbar"><div><h2>Isolated preview</h2><p class="muted">Temporary test data only. Generated code is untrusted. Never enter real credentials or personal information here.</p></div><div class="actions"><button id="preview" disabled>Run preview</button><button id="repair" disabled>Ask AI to fix</button><button id="stop" disabled>Stop</button></div></div>
-<p id="runtime" role="status">Preview not started.</p><div id="frame" class="code-frame"></div><h2>Validation</h2><ul id="checks"></ul><p class="muted">Source checks do not establish browser test coverage. Review code before publishing. Managed publishing still uses the checked Product Studio application.</p></section>
+<section class="panel code-view"><div class="preview-toolbar"><div><h2>Isolated preview</h2><p class="muted">Temporary test data only. Generated code is untrusted. Never enter real credentials or personal information here.</p></div><div class="actions"><button id="preview" disabled>Run preview</button><button id="run-tests" disabled>Run browser checks</button><button id="repair" disabled>Ask AI to fix</button><button id="stop" disabled>Stop</button></div></div>
+<p id="runtime" role="status">Preview not started.</p><div id="frame" class="code-frame"></div><h2>Validation</h2><ul id="checks"></ul><p class="muted">Preview checks use synthetic data and are reported by untrusted browser code. Independent browser acceptance is included in modular exports; source checks alone are not release certification. Review code before publishing. Managed publishing still uses the checked Product Studio application.</p></section>
 </section></main>
 <script src="/starter.js"></script><script src="/product-export.js"></script><script src="/studio/code-studio.js"></script></body></html>

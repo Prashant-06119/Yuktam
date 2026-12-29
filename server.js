@@ -42,7 +42,8 @@ async function generate(i,context,run,cfg,signal){
     record.input=u.prompt_tokens;record.output=u.completion_tokens
     if(cfg.inRate!==null&&cfg.outRate!==null)record.usd=(record.input*cfg.inRate+record.output*cfg.outRate)/1000000
   }
-  return P.parseCompletion(result.choices?.[0]?.message?.content)
+  if(result.choices?.[0]?.finish_reason==='length'){record.validation='Model output truncated';throw Error('Model output truncated.')}
+  try{return P.parseCompletion(result.choices?.[0]?.message?.content)}catch{record.validation='Invalid JSON';throw new SyntaxError('Invalid model JSON.')}
 }
 const Builder=require('./builder')
 const Venture=require('./venture')

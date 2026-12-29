@@ -326,7 +326,7 @@ async function handler(req,res,env){
     const r=(await rest(path+'&select=body'))[0]?.body
     if(!r)fail('Project unavailable.',404)
     if(['custom-build','custom-restore','custom-save'].includes(action)&&post){
-      const b=await getBody(req,64000)
+      const b=await getBody(req,110000)
       if(r.status!=='complete'||!r.venture||b.rev!==r.rev)fail('Finish the current step and reload the project.',409)
       if(action==='custom-build'){
         if(!routes.length||r.usage.length>=planner.limit(r))fail('No AI calls remain for this project.',409)
@@ -334,14 +334,16 @@ async function handler(req,res,env){
         try{Custom.queue(r,b.instruction)}catch{fail('Enter a product instruction of 3–750 characters.')}
       }else if(action==='custom-save'){
         if(!r.custom)fail('Generate a custom application first.',409)
-        let files
-        try{files=Custom.validate(b.files)}catch{fail('Source checks failed. Check file sizes, HTML restrictions, CSS and JavaScript syntax.')}
-        r.custom={...r.custom,files,revision:r.custom.revision+1,updated:Date.now(),history:[{files:r.custom.files,spec:r.custom.spec,revision:r.custom.revision},...(r.custom.history||[])].slice(0,2)}
+        if(r.custom.project&&!b.project)fail('Reload Code Studio to edit the modular source project.',409)
+        let source
+        try{source=Custom.normalize(b.project||b.files)}catch{fail('Source checks failed. Check paths, test steps, file sizes, HTML restrictions, CSS and JavaScript syntax.')}
+        r.custom={...source,spec:r.custom.spec,revision:r.custom.revision+1,updated:Date.now(),checks:Custom.checks(source.project),history:[Custom.snapshot(r.custom),...(r.custom.history||[])].slice(0,2)}
         r.customNotice='Custom source saved. Preview and test before export.'
       }else{
         const prior=r.custom?.history?.find(x=>x.revision===b.revision)
         if(!prior)fail('Revision unavailable.',404)
-        r.custom={...r.custom,files:Custom.validate(prior.files),spec:Venture.validate(prior.spec),revision:r.custom.revision+1,updated:Date.now(),history:[{files:r.custom.files,spec:r.custom.spec,revision:r.custom.revision},...r.custom.history.filter(x=>x!==prior)].slice(0,2)}
+        const source=Custom.normalize(prior.project||prior.files)
+        r.custom={...source,spec:Venture.validate(prior.spec),revision:r.custom.revision+1,updated:Date.now(),checks:Custom.checks(source.project),history:[Custom.snapshot(r.custom),...r.custom.history.filter(x=>x!==prior)].slice(0,2)}
         r.customNotice='Previous custom source restored.'
       }
       if(!await patcher(rest,path,r)())fail('Project changed. Reload.',409)

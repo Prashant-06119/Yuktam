@@ -48,7 +48,7 @@ async function execute(r,{signal,routes,env,factory,checkpoint,single=false}) {
   const ask = factory ? factory(options) : makeAdapter(routes,options)
   while(r.status==='running' && plan.status==='running'){
     await W.advance(plan, async input=>{
-      const result=await ask({...input,context:{audience:r.brief.audience,economics:F.money(r.brief),sources}})
+      const result=await ask({...input,correction:input.correction&&record?.validation?input.correction+' Previous output failed: '+record.validation+'. Keep it concise, complete and cite only known markers.':input.correction,context:{audience:r.brief.audience,economics:F.money(r.brief),sources}})
       if(!result){if(record&&!record.validation)record.validation='Missing JSON object';return null}
       try{W.check(input.role,result)}catch{if(record)record.validation='Role field mismatch';return null}
       if(!validCitations(result,input.role.id,sources)){

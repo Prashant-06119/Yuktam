@@ -36,8 +36,9 @@ function completionOptions(cfg){
 }
 function parseCompletion(content){
   if(typeof content!=='string')throw Error('Missing model output')
-  const fenced=content.trim().match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)
-  return JSON.parse(fenced?fenced[1]:content)
+  const clean=content.replace(/^\uFEFF/,'').trim()
+  const fenced=clean.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)
+  return JSON.parse(fenced?fenced[1]:clean)
 }
 function describeFailure(status){
   if(status===410)return 'The configured AI model has been retired. Select an available model and retry.'

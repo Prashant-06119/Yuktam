@@ -41,3 +41,13 @@ test('preserves list content and accepts separator drift without accepting extra
   assert.throws(()=>W.check(role,normalizeRole(role,{...value,unknown:'no'})))
   assert.throws(()=>W.check(role,normalizeRole(role,{...value,Threats:[42]})))
 })
+
+test('accepts exact wrapped role response but rejects extra fields and handles truncation without leaking text',async()=>{
+ const {normalizeRole}=require('./workforce-model')
+ assert.deepEqual(W.check(input.role,normalizeRole(input.role,{result:fields})),fields)
+ assert.throws(()=>W.check(input.role,normalizeRole(input.role,{result:fields,other:'unexpected'})))
+ const invalid=[]
+ const ask=makeAdapter([cfg],{onInvalid:reason=>invalid.push(reason),request:async()=>({ok:true,status:200,body:Readable.from([Buffer.from(JSON.stringify({choices:[{finish_reason:'length',message:{content:'private incomplete content'}}]}))])})})
+ assert.equal(await ask(input),null)
+ assert.deepEqual(invalid,['Model output truncated'])
+})

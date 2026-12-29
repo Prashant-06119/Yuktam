@@ -10,22 +10,50 @@ window.addEventListener('unhandledrejection',()=>report('runtime-error'));
 window.addEventListener('message',event=>{
  if(window.origin!=='null'||window===parent||used||event.source!==parent||event.data?.type!=='yuktam-sandbox-start')return;
  // An opaque sandbox origin cannot read founder cookies or storage. Only synthetic records enter.
- const {files,spec}=event.data;
+ const {files,spec,tests}=event.data;
  if(!files||!Array.isArray(spec?.collections)||spec.collections.length>5)return;
  used=true;
  let state={rev:null,rows:spec.collections.map(()=>[])},seq=0;
  const clone=x=>structuredClone(x);
+ // Mirror the trusted product runtime's row rules and atomic automations.
+ const validateRow=(c,values)=>{
+   if(!Array.isArray(values)||values.length!==c.fields.length)throw Error('Check fields.');
+   const checked=c.fields.map((f,i)=>{
+     if(f.formula)return 0;
+     const x=values[i];
+     if(f.type==='text'||f.type==='longtext'){if(typeof x!=='string'||!x.trim()||x.length>(f.type==='longtext'?800:200))throw Error('Check text field.');return x.trim();}
+     if(f.type==='email'){if(typeof x!=='string'||x.length>200||!/^\S+@[^\s@]+\.[^\s@]+$/.test(x)||x.split('@').length!==2)throw Error('Check email.');return x.trim();}
+     if(f.type==='boolean'){if(typeof x!=='boolean')throw Error('Check boolean.');return x;}
+     if(f.type==='number'){if(typeof x!=='number'||!Number.isFinite(x)||Math.abs(x)>1e12)throw Error('Check number.');return x;}
+     if(f.type==='date'){if(typeof x!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x)||!Number.isFinite(Date.parse(x))||new Date(x).toISOString().slice(0,10)!==x)throw Error('Check date.');return x;}
+     if(!f.options.includes(x))throw Error('Check choice.');return x;
+   });
+   c.fields.forEach((f,i)=>{
+     if(!f.formula)return;
+     const {op,left,right}=f.formula,a=checked[left],b=checked[right],n=op==='add'?a+b:op==='subtract'?a-b:a*b;
+     if(!Number.isFinite(n)||Math.abs(n)>1e12)throw Error('Calculated value exceeds limit.');
+     checked[i]=Number(n.toFixed(6));
+   });return checked;
+ };
  window.Yuktam=Object.freeze({
    schema:async()=>clone(spec),
    records:async()=>clone(state),
    change:async({rev,collection,op,id,values})=>{
      if(rev!==state.rev||!Number.isInteger(collection)||!state.rows[collection])throw Error('Refresh records.');
-     const c=spec.collections[collection],rows=state.rows[collection],index=rows.findIndex(r=>r.id===id);
+     const c=spec.collections[collection],next=clone(state.rows),rows=next[collection],index=rows.findIndex(r=>r.id===id);
      if(!['add','edit','delete'].includes(op)||(op!=='add'&&index<0))throw Error('Invalid record operation.');
-     if(op!=='delete'&&(!Array.isArray(values)||values.length!==c.fields.length||JSON.stringify(values).length>10000))throw Error('Invalid values.');
-     if(op==='add'){if(rows.length>=120)throw Error('Preview limit.');rows.push({id:crypto.randomUUID(),values:clone(values)});}
-     else if(op==='edit')rows[index].values=clone(values);else rows.splice(index,1);
-     state.rev=String(++seq);return clone(state);
+     const before=index>=0?clone(rows[index]):null;
+     let current=null;
+     if(op==='add'){if(rows.length>=120)throw Error('Preview limit.');current={id:crypto.randomUUID(),values:validateRow(c,values)};rows.push(current);}
+     else if(op==='edit'){rows[index].values=validateRow(c,values);current=rows[index];}else rows.splice(index,1);
+     if(current)for(const a of spec.automations||[]){
+       if(a.source!==collection||current.values[a.field]!==a.equals||before?.values[a.field]===a.equals)continue;
+       if(next[a.target].length>=120)throw Error('Automation target is full.');
+       const derived=a.values.map(v=>Number.isInteger(v.copy)?current.values[v.copy]:v.value);
+       next[a.target].push({id:crypto.randomUUID(),values:validateRow(spec.collections[a.target],derived)});
+     }
+     if(new TextEncoder().encode(JSON.stringify(next)).length>245000)throw Error('Workspace limit reached.');
+     state={rev:String(++seq),rows:next};return clone(state);
    },
    signIn:()=>{throw Error('Preview uses temporary records. Sign in on the exported app.');}
  });
@@ -33,6 +61,32 @@ window.addEventListener('message',event=>{
  document.body.innerHTML=files.html;
  const script=document.createElement('script');script.textContent=files.js;document.body.append(script);
  report('loaded');
+ // This is a convenience signal, not a release gate: generated script shares
+ // the opaque preview realm and could falsify results. Independent export tests
+ // use an external Playwright process with a synthetic database.
+ if(Array.isArray(tests)&&tests.length>=2&&tests.length<=12)(async()=>{
+   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+   const wait=async check=>{for(let i=0;i<30;i++){if(check())return;await pause(75)}throw Error('Check failed')};
+   let step=0;
+   try{
+     for(const t of tests){
+       if(t.action==='expectRecords'){await wait(()=>state.rows[t.collection]?.length===t.count)}
+       else{
+         if(typeof t.selector!=='string'||!/^#[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(t.selector))throw Error('Invalid selector');
+         const find=()=>document.querySelector(t.selector);
+         await wait(()=>{const el=find();return el&&el.getClientRects().length>0});
+         const el=find();
+         if(t.action==='click'){if(el.disabled)throw Error('Disabled control');el.click()}
+         else if(t.action==='fill'){if(!['INPUT','TEXTAREA'].includes(el.tagName)||el.disabled||el.readOnly)throw Error('Cannot fill');el.value=t.value;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}
+         else if(t.action==='expectText')await wait(()=>find()?.textContent.includes(t.value));
+         else if(t.action!=='expectVisible')throw Error('Invalid action');
+       }
+       step++;
+     }
+     report('tests-passed');
+   }catch{parent.postMessage({type:'yuktam-sandbox-result',kind:'tests-failed',step},'*')}
+ })();
+
 },{once:false});
 report('ready');
 </script></body></html>
