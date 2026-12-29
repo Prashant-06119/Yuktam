@@ -6,22 +6,22 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header><nav><a class="brand" href="/" aria-label="YUKTAM home"><svg width="32" height="34" viewBox="0 0 34 36" fill="none" stroke="currentColor" stroke-width="3.8"><path d="M2 4L14 19V33M32 4L20 19V33M10 3L17 12L24 3"/></svg>YUKTAM</a><span class="division">Founder workspace</span><div class="workspace-nav"><a href="/dashboard">Overview</a><a href="/workforce" class="current">Builder</a><a href="/templates">Templates</a><a href="/settings">Settings</a></div>
+<header><nav><a class="brand" href="/" aria-label="YUKTAM home"><svg width="32" height="34" viewBox="0 0 34 36" fill="none" stroke="currentColor" stroke-width="3.8"><path d="M2 4L14 19V33M32 4L20 19V33M10 3L17 12L24 3"/></svg>YUKTAM</a><span class="division">Founder workspace</span><div class="workspace-nav"><a href="/dashboard">Overview</a><a href="/founder" class="current">Builder</a><a href="/templates">Templates</a><a href="/settings">Settings</a></div>
 <div class="space"></div><button class="outline" id="account" hidden>Sign in</button><button class="mode" id="settings"><i></i><span id="mode">Connecting…</span></button>
 <button id="history" class="outline"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2"/></svg>Projects</button></nav></header>
 <main>
 <section class="intro"><canvas aria-hidden="true"></canvas><div class="kicker"><b></b> Founder workspace</div>
 <h1>Build your <em>startup.</em></h1>
-<p>Research, validate, approve the scope and build an exportable web MVP with your AI team.</p></section>
+<p>Describe your idea, build a private application, and refine it in conversation.</p></section>
 <div id="error" role="alert" hidden></div>
 <div class="grid">
 <section class="panel" id="editor">
-<div class="row"><h2>Project brief</h2><button class="link" id="example">Try an example ↗</button></div>
-<div id="handoff" role="status" hidden></div><div id="paths" role="group" aria-label="Planning workflow"><button id="fast" aria-pressed="true">Quick plan <span>5 roles</span></button><button id="full" aria-pressed="false">Startup builder <span>12 roles + build</span></button></div><form autocomplete="off">
+<div class="row"><h2>New project</h2><button class="link" id="example">Try an example ↗</button></div>
+<div id="handoff" role="status" hidden></div><div id="paths" role="group" aria-label="Planning workflow"><button id="direct" aria-pressed="true">Build app <span>Prompt-first</span></button><button id="fast" aria-pressed="false">Quick plan <span>5 roles</span></button><button id="full" aria-pressed="false">Startup builder <span>12 roles + build</span></button></div><form autocomplete="off">
 <label for="idea">What do you want to build?</label>
-<textarea id="idea" required minlength="10" maxlength="750" placeholder="Describe the problem and how you want to solve it…" rows="3"></textarea>
-<label for="audience">Who is it for?</label>
-<input id="audience" required minlength="2" maxlength="150" placeholder="e.g. Indian students preparing for JEE">
+<textarea id="idea" required minlength="10" maxlength="750" placeholder="Build a premium coffee subscription storefront with a customer dashboard…" rows="5"></textarea>
+<details id="advanced"><summary>Optional business context</summary><label for="audience">Who is it for?</label>
+<input id="audience" minlength="2" maxlength="150" placeholder="e.g. Indian students preparing for JEE">
 <fieldset><legend>Monthly assumptions <small>INR</small></legend>
 <div class="prices">
 <label>Price / user<input type="number" min=".01" max="10000000" step=".01" id="price" required value="299"></label>
@@ -31,16 +31,16 @@
 <details id="sources"><summary>Research notes <small>Optional</small></summary>
 <p>Paste one excerpt per line, including its source. Links aren't opened. Use non-sensitive notes only.</p>
 <textarea id="notes" maxlength="5000" rows="4" aria-label="Research notes" placeholder="Interview or article title — relevant excerpt"></textarea>
-</details>
+</details></details>
 <label hidden id="privateAutoLabel"><input id="privateAuto" type="checkbox"> Build a private product autonomously (skip scope pause; publishing still requires approval)</label><label hidden id="customAutoLabel"><input id="customAuto" type="checkbox"> Also generate private custom code (extra AI calls; review before independent deployment)</label><label hidden id="backgroundLabel"><input id="background" type="checkbox" checked> Continue approved work in the background</label><label hidden id="autoPublishLabel"><input id="autoPublish" type="checkbox"> Publish a checked MVP automatically after I approve the scope</label><label hidden id="growthAutoLabel"><input id="growthAuto" type="checkbox"> Let growth agents draft improvements from consenting feedback (up to 2 rounds in 30 days)</label><label hidden id="webLabel"><input id="web" type="checkbox"> Search with Tavily using the idea and audience</label><button id="start" class="primary" type="submit">Run workflow <span>→</span></button>
 <p class="caption" id="privacy"></p><p class="caption">Check model output and sources before sharing. <a href="/privacy" id="privacy-link">Data use</a></p>
 </form></section>
-<section id="results" class="panel" hidden><div class="row"><h2 aria-live="polite" id="status"></h2><button id="edit" class="link">Edit brief</button></div>
-<p id="subject"></p><div id="detail"></div><div id="actions"></div><p class="caption" id="usage"></p></section>
-<aside class="panel"><div class="row"><h2>Agent team</h2><span id="count">05 roles</span></div><progress id="meter" aria-label="Workflow progress" max="5" value="0" hidden></progress><div id="team"></div>
+<section id="results" class="panel" hidden><div class="row"><h2 aria-live="polite" id="status"></h2><button id="edit" class="link">New from prompt</button></div>
+<p id="subject"></p><div id="conversation" aria-live="polite"></div><div id="composer" hidden><label for="followup">Refine your app</label><textarea id="followup" rows="3" maxlength="750" placeholder="Make the dashboard more polished, add filters, improve mobile navigation…"></textarea><button id="send-followup" class="primary">Send instruction →</button><p class="caption">Changes use project AI quota. Existing code is retained if validation fails.</p></div><details id="run-details" open><summary>Build details & tools</summary><div id="detail"></div><div id="actions"></div><p class="caption" id="usage"></p></details></section>
+<section id="workbench" class="panel"><div class="row"><h2>Development workspace</h2><span id="revision-label" class="caption">Private</span></div><div class="workspace-tabs" role="group" aria-label="Workspace view"><button id="preview-tab" aria-pressed="true">Preview</button><button id="code-tab" aria-pressed="false">Source</button><button id="schema-tab" aria-pressed="false">Data</button></div><div id="workspace-empty"><div class="workspace-mark" aria-hidden="true">✦</div><h3>Your ideas, running here.</h3><p>Start with a prompt. Your validated application source and isolated preview will appear here.</p></div><iframe id="workspace-preview" referrerpolicy="no-referrer" title="Private isolated application preview" sandbox="allow-scripts" hidden></iframe><p id="preview-state" role="status" class="caption"></p><div id="source-view" hidden><label for="source-file">Source file</label><select id="source-file"></select><pre id="source-content"></pre></div><div id="schema-view" hidden></div><div id="workspace-links" hidden></div></section><aside class="panel" id="agent-panel"><div class="row"><h2>Agent team</h2><span id="count">05 roles</span></div><progress id="meter" aria-label="Workflow progress" max="5" value="0" hidden></progress><div id="team"></div>
 <section id="engine"><strong>How it runs</strong><p id="about"></p><button id="configure" class="link">Model settings ↗</button></section></aside>
 </div>
-<footer>YUKTAM AI <span>Many Minds. One Mission.</span><button id="reset" class="link">+ New brief</button></footer>
+<footer>YUKTAM AI <span>Many Minds. One Mission.</span><button id="reset" class="link">+ New project</button></footer>
 </main>
 <dialog><div class="row"><h2 id="dialogTitle"></h2><button id="close" aria-label="Close">×</button></div><section id="dialogBody"></section></dialog>
 <script src="/engine.js"></script><script src="/builder.js"></script><script src="/starter.js"></script><script src="/venture.js"></script><script src="/product-export.js"></script><script src="/ui.js"></script>

@@ -85,3 +85,28 @@ button:disabled{opacity:.8}
 
 /* Connected workspace navigation, matching the public SaaS site. */
 .workspace-nav{display:flex;align-items:center;gap:6px;margin-left:18px}.workspace-nav a{padding:8px 11px;border-radius:7px;color:#b6c5d8;text-decoration:none;font:500 13px/1.4 Inter,system-ui}.workspace-nav a:hover,.workspace-nav a.current{background:#20324a;color:#edcf93}.offline-preview .workspace-nav{display:none}@media(max-width:1050px){.workspace-nav{margin-left:5px;gap:0}.workspace-nav a{padding:7px}.workspace-nav a:nth-child(3),.workspace-nav a:nth-child(4){display:none}}@media(max-width:700px){.workspace-nav{display:none}}
+/* Founder workspace: Yuktam's own navy / champagne interface. */
+main{width:min(1440px,94%)}.intro{padding:34px 0 28px}.intro h1{font-size:clamp(38px,4.5vw,66px)}
+.grid{grid-template-columns:minmax(300px, .85fr) minmax(0,1.4fr);gap:16px;align-items:start}
+#editor,#results{grid-column:1;grid-row:1;min-width:0}
+#workbench{grid-column:2;grid-row:1 / span 2;min-height:580px;padding:20px;position:sticky;top:16px}
+#agent-panel{grid-column:1;grid-row:2;padding:20px}
+#paths{grid-template-columns:repeat(3,minmax(0,1fr))}
+#paths button{flex-direction:column;gap:5px;font-size:12px;padding:10px 5px}
+#advanced{margin-top:8px;padding-bottom:8px}
+.workspace-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:18px 0 12px}
+.workspace-tabs button{padding:10px 15px;font-size:13px;color:var(--muted);border-bottom:2px solid transparent}
+.workspace-tabs button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+#workspace-empty{min-height:410px;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:30px;border:1px dashed var(--line);border-radius:14px;background:radial-gradient(ellipse at center,#1e3046,#0b1728 72%)}
+#workspace-empty p{max-width:300px;margin-top:12px;font-size:14px}.workspace-mark{font-size:44px;color:var(--gold);margin-bottom:18px}
+#workspace-preview{width:100%;height:clamp(430px,65vh,780px);border:1px solid var(--line);border-radius:10px;background:#fff}
+#source-view select{width:100%;padding:10px;background:#081526;border:1px solid var(--line);color:var(--text);border-radius:8px}
+#source-content{overflow:auto;max-height:65vh;white-space:pre;line-height:1.6;font:12px/1.6 monospace;background:#071222;padding:16px;border-radius:8px;border:1px solid var(--line)}
+#schema-view{padding:14px}#schema-view strong{display:block;margin-top:20px}#schema-view p{margin-top:6px}
+#workspace-links{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}
+.chat-turn{background:#17283d;border:1px solid #34465b;padding:13px;border-radius:13px 13px 3px 13px;margin:14px 0 0;overflow-wrap:anywhere}.chat-turn small{color:var(--gold);margin:0;font-size:10px;letter-spacing:1px}.chat-turn p{white-space:pre-wrap;color:var(--text);margin-top:5px;font-size:14px}
+.chat-response{font-size:12px;padding:8px 0 3px;color:var(--muted)}
+#conversation{max-height:43vh;overflow:auto}
+#composer{border-top:1px solid var(--line);margin-top:16px}#composer button{margin-top:10px;width:100%}
+#run-details{margin-top:20px}#run-details #detail{margin-top:10px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}#editor,#results,#workbench,#agent-panel{grid-column:1;grid-row:auto}#workbench{position:static;min-height:0}#workspace-empty{min-height:250px}.intro{padding:24px 0}.intro p{max-width:100%}}

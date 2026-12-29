@@ -24,7 +24,7 @@ function popup(title,...nodes){
   $('dialogTitle').textContent=title;$('dialogBody').replaceChildren(...nodes);dialog.showModal()
 }
 $('close').onclick=()=>dialog.close()
-let full=location.pathname==='/workforce'
+let full=new URLSearchParams(location.search).get('mode')==='team',direct=!full,workspaceTab='preview',previewKey='',viewRevision='',workspaceSending=false
 const specialists=[
  ['CEO & orchestrator','Define objectives, sequence and risks.'],
  ['Market researcher','Review evidence and audience gaps.'],
@@ -41,33 +41,37 @@ const specialists=[
 ]
 const roster=r=>(r?!!r.plan:full)?specialists:Forge.roles
 function selectPath(v){
-  full=v
+  direct=v==='direct';full=v===true;if(!direct)$('advanced').open=true
 
   mode();team()
 }
+$('direct').onclick=()=>selectPath('direct')
 $('fast').onclick=()=>selectPath(false)
 $('full').onclick=()=>selectPath(true)
 $('privateAuto').onchange=$('customAuto').onchange=mode
 function mode(){
   useModel=!!(config.model&&(!config.cloud||config.email))
-  $('fast').setAttribute('aria-pressed',String(!full))
+  $('direct').hidden=!!(config.token&&!config.serverless);$('audience').required=false
+  $('direct').setAttribute('aria-pressed',String(direct))
+  $('fast').setAttribute('aria-pressed',String(!full&&!direct))
   $('full').setAttribute('aria-pressed',String(full))
 
-  $('webLabel').hidden=!(useModel&&config.search)
+  $('webLabel').hidden=!(!direct&&useModel&&config.search)
   $('privateAutoLabel').hidden=!(full&&useModel)
   $('customAutoLabel').hidden=!(full&&useModel&&config.serverless)
   const privateOnly=full&&($('privateAuto').checked||$('customAuto').checked&&config.serverless)
   if(privateOnly){$('autoPublish').checked=false;$('growthAuto').checked=false}
   $('autoPublishLabel').hidden=privateOnly||!(full&&useModel&&config.autolaunch)
   $('growthAutoLabel').hidden=privateOnly||!(full&&useModel&&config.background)
-  $('backgroundLabel').hidden=!(full&&useModel&&config.background)
+  $('backgroundLabel').hidden=!((full||direct)&&useModel&&config.background)
   $('account').hidden=!config.cloud
   $('account').textContent=config.email?'My account':'Sign in'
   $('mode').textContent=useModel?'AI connected':config.cloud&&!config.email?'Sign in required':'AI unavailable'
-  $('start').firstChild.textContent=useModel?(full?'Run AI workforce ':'Run quick plan '):config.cloud&&!config.email?'Sign in to build ':'Check availability '
+  $('start').firstChild.textContent=useModel?(direct?'Build my app ':full?'Run AI workforce ':'Run quick plan '):config.cloud&&!config.email?'Sign in to build ':'Check availability '
   $('start').formNoValidate=!useModel
   $('privacy').textContent=useModel?'Sends your brief and selected sources to '+config.provider+'. Up to 12 calls.':'Sign in to use a connected AI model.'
 
+  if(direct){$('about').textContent='Product architect → custom developer. Build a private app directly from your prompt; use Startup builder for the full 12-agent research and planning workflow.';return}
   if(full){
     $('about').textContent=privateOnly?'All twelve agents will plan and build a private checked MVP within the existing call budget. Nothing is published until you authorize it.':'Review the first five decisions before the remaining seven specialists continue. The approved team plan automatically becomes a domain-specific web MVP, checks and launch kit.'
     $('privacy').textContent=useModel?'Sends your brief to '+config.provider+'. Up to 36 calls including retries and builds. Fees may apply.':'Sign in to use the AI workforce. A connected model is required.'
@@ -91,6 +95,15 @@ const icons=[
 ]
 function team(r){
   $('team').replaceChildren()
+  if(r?.directBuild||!r&&direct){
+    const done=r?.custom?2:r?.venture?1:0
+    $('count').textContent=done+' / 2 stages';$('meter').hidden=!r;$('meter').max=2;$('meter').value=done
+    for(const [i,name,desc] of [[0,'Product architect','Define product and data contract'],[1,'Custom developer','Generate source and validate files']]){
+      const row=el('div',null,'role'+(i<done?' ready':r?.status==='running'&&done===i?' active':''))
+      const glyph=el('div',i<done?'✓':'✦','glyph'),body=el('div');body.append(el('strong',name),el('small',i<done?'Saved':desc));row.append(glyph,body);$('team').append(row)
+    }
+    return
+  }
   const list=roster(r)
   $('team').classList.toggle('large',list.length>5)
   $('count').textContent=r?r.steps.length+' / '+list.length+' done':list.length+' roles'
@@ -105,10 +118,10 @@ function team(r){
   })
 }
 function read(){
-  return Forge.validate(Object.fromEntries(['idea','audience','notes','price','cost','fixed'].map(k=>[k,$(k).type==='number'?$(k).valueAsNumber:$(k).value])))
+  const b=Object.fromEntries(['idea','audience','notes','price','cost','fixed'].map(k=>[k,$(k).type==='number'?$(k).valueAsNumber:$(k).value]));if(direct&&!b.audience.trim())b.audience='Intended users described in the prompt (unconfirmed)';return Forge.validate(b)
 }
 function edit(b){
-  $('handoff').hidden=true;clearTimeout(poll);current=null;selected=0;form.reset()
+  $('handoff').hidden=true;clearTimeout(poll);current=null;selected=0;form.reset();$('followup').value='';workspaceTab='preview';updateWorkspace(null);if(location.protocol!=='file:')window.history.replaceState(null,'',location.pathname+location.search)
   if(b)for(const k of ['idea','audience','price','fixed','cost','notes'])$(k).value=b[k]|| (b[k]===0?0:'')
   $('sources').open=!!b?.notes;$('results').hidden=true;$('editor').hidden=false;$('error').hidden=true;team();mode();$('idea').focus()
 }
@@ -204,13 +217,13 @@ function render(){
   if(!r)return
   $('editor').hidden=true;$('results').hidden=false
 
-  $('status').textContent=({review:'Review the plan',running:'Working…',complete:'Founder report',cancelled:'Cancelled',failed:'Run paused'})[r.status]
+  $('status').textContent=({review:'Review the plan',running:'Working…',complete:r.directBuild?'Project workspace':'Founder report',cancelled:'Cancelled',failed:'Run paused'})[r.status]
   $('subject').textContent=r.brief.idea+' · '+r.brief.audience
   const d=$('detail'),a=$('actions')
   d.replaceChildren();a.replaceChildren()
   if(r.researchStatus)d.append(el('p',r.researchStatus,'warn'))
   if(r.status==='running'&&config.serverless)d.append(el('p',r.background&&config.background?'Background processing enabled for the next 24 hours. You can leave this tab; '+(r.privateAuto?'the private build proceeds without a scope pause.':'the team pauses for your approval.')+'':'Keep this tab open to continue. Reopen a saved project to resume the next role.','warn'))
-  if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.growthBuilding?'Analyzing consenting customer feedback…':r.publishPending?'Publishing the checked product…':r.ventureBuilding?'Building your product and running quality checks…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+roster(r)[r.steps.length]?.[0]+'…':'Preparing research…'))
+  if(r.status==='running')d.append(el('p',r.saving?'Syncing to your account…':r.coding?'Writing and testing a feature…':r.growthBuilding?'Analyzing consenting customer feedback…':r.publishPending?'Publishing the checked product…':r.customPending?'Generating custom source…':r.ventureBuilding?'Building your product and running quality checks…':r.building?'Compiling your tracker…':r.usage.length?'Working on '+roster(r)[r.steps.length]?.[0]+'…':'Preparing research…'))
   if(r.steps.length){
     d.append(el('h3',roster(r)[selected][0]))
     for(const [k,v] of Object.entries(r.steps[selected]))d.append(el('strong',k),el('p',v))
@@ -311,12 +324,56 @@ function render(){
       if(r.status!=='running'&&r.sync!=='synced')a.append(button('Refresh cloud sync',()=>resume('sync')))
     }
   }
-  team(r)
+  team(r);updateWorkspace(r)
 }
+function selectWorkspaceTab(tab){workspaceTab=tab;updateWorkspace(current)}
+for(const tab of ['preview','code','schema'])$(tab+'-tab').onclick=()=>selectWorkspaceTab(tab)
+const frame=$('workspace-preview')
+window.addEventListener('message',e=>{
+  if(e.source!==frame.contentWindow||e.origin!=='null'||!current?.custom||e.data?.type!=='yuktam-sandbox-result')return
+  if(e.data.kind==='ready')frame.contentWindow.postMessage({type:'yuktam-sandbox-start',files:current.custom.files,spec:current.custom.spec},'*')
+  if(e.data.kind==='loaded')$('preview-state').textContent='Isolated preview · temporary records only'
+  if(e.data.kind==='runtime-error')$('preview-state').textContent='Runtime error — open Code Studio to inspect and test.'
+})
+function updateWorkspace(r){
+  const custom=r?.custom, key=custom?r.id+':'+custom.revision:''
+  const conversation=$('conversation');conversation.replaceChildren()
+  if(r){
+    const turns=r.conversation?.length?r.conversation:[{instruction:r.brief.idea,state:''}]
+    for(const t of turns){
+      const bubble=el('div',null,'chat-turn');bubble.append(el('small','YOU'),el('p',t.instruction));conversation.append(bubble)
+      if(t.state)conversation.append(el('p',({queued:'Yuktam · Processing instruction',saved:'Yuktam · Validated source saved',failed:'Yuktam · Build failed; previous source retained',cancelled:'Yuktam · Cancelled'})[t.state]||t.state,'chat-response'))
+    }
+  }
+  $('composer').hidden=!(r?.venture&&config.serverless)
+  $('send-followup').disabled=workspaceSending||!r||r.status!=='complete'||r.usage.length>=(r.plan?36:12)
+  $('followup').disabled=!r||r.status!=='complete'
+  $('revision-label').textContent=custom?'Revision '+custom.revision:r?.status==='running'?'Building':'Private'
+  for(const tab of ['preview','code','schema'])$(tab+'-tab').setAttribute('aria-pressed',String(workspaceTab===tab))
+  $('workspace-empty').hidden=!!custom||workspaceTab==='schema'&&!!r?.venture
+  frame.hidden=!custom||workspaceTab!=='preview'
+  $('preview-state').hidden=frame.hidden
+  $('source-view').hidden=!custom||workspaceTab!=='code'
+  $('schema-view').hidden=workspaceTab!=='schema'||!r?.venture
+  $('workspace-links').hidden=!r?.venture
+  if(key!==previewKey){previewKey=key;frame.removeAttribute('src');if(custom){$('preview-state').textContent='Starting isolated preview…';frame.src='/sandbox-preview'}}
+  if(viewRevision!==key){viewRevision=key;const items=custom?.project?.files||Object.entries(custom?.files||{}).map(([path,content])=>({path,content}));$('source-file').replaceChildren(...items.map(f=>new Option(f.path,f.path)));const display=()=>{$('source-content').textContent=items.find(f=>f.path===$('source-file').value)?.content||''};$('source-file').onchange=display;display()}
+  const schema=$('schema-view');schema.replaceChildren();if(r?.venture){schema.append(el('h3',r.venture.name));for(const c of r.venture.collections)schema.append(el('strong',c.name),el('p',c.fields.map(f=>f.label+' ('+f.type+')').join(' · ')))}
+  const links=$('workspace-links');links.replaceChildren()
+  if(r?.venture&&config.serverless){for(const [name,path] of [['Code Studio','/code-studio'],['Product Studio','/product-studio']]){const a=el('a',name+' ↗','source');a.href=path+'?id='+encodeURIComponent(r.id);links.append(a)}}
+}
+$('send-followup').onclick=()=>invoke(async()=>{
+  const r=current,instruction=$('followup').value.trim()
+  if(!r||r.status!=='complete'||workspaceSending)return
+  if(instruction.length<3||instruction.length>750)throw Error('Enter a change of 3–750 characters.')
+  workspaceSending=true;$('send-followup').disabled=true
+  try{const next=await api('runs/'+r.id+'/custom-build','POST',{instruction,rev:r.rev,confirm:true});if(current?.id===r.id){$('followup').value='';show(next)}}finally{workspaceSending=false;updateWorkspace(current)}
+})
+updateWorkspace(null)
 function show(r){
   clearTimeout(poll)
   if(current?.id!==r.id||r.steps.length!==current.steps.length)selected=Math.max(0,r.steps.length-1)
-  full=!!r.plan;current=r;mode();render()
+  full=!!r.plan;direct=!!r.directBuild;current=r;mode();render();if(location.protocol!=='file:')window.history.replaceState(null,'',location.pathname+location.search+'#project='+encodeURIComponent(r.id))
   if(r.status==='running')poll=setTimeout(()=>invoke(()=>loadRun(r.id)),r.busyUntil?4000:800)
 }
 async function loadRun(id){
@@ -340,7 +397,7 @@ form.onsubmit=e=>{
     const b=read()
     $('start').disabled=true
     try{
-      show(await api('runs','POST',{...b,workforce:full,ventureAuto:full,customAuto:!!(full&&config.serverless&&$('customAuto').checked),privateAuto:!!(full&&$('privateAuto').checked),autoPublish:!!(full&&config.autolaunch&&$('autoPublish').checked),growthAuto:!!(full&&config.background&&$('background').checked&&$('growthAuto').checked),background:!!(full&&config.background&&$('background').checked),search:config.search&&$('web').checked}))
+      show(await api('runs','POST',{...b,directBuild:direct&&config.serverless,workforce:full,ventureAuto:full,customAuto:!!(full&&config.serverless&&$('customAuto').checked),privateAuto:!!(full&&$('privateAuto').checked),autoPublish:!!(full&&config.autolaunch&&$('autoPublish').checked),growthAuto:!!(full&&config.background&&$('background').checked&&$('growthAuto').checked),background:!!((full||direct)&&config.background&&$('background').checked),search:!direct&&config.search&&$('web').checked}))
 
       $('results').scrollIntoView({block:'nearest'})
     }finally{$('start').disabled=false}
@@ -358,7 +415,7 @@ $('history').onclick=()=>invoke(async()=>{
     const item=el('div',null,'history')
     const open=button('',()=>{dialog.close();mode();show(r)})
     const title=el('div',r.brief.idea.slice(0,62))
-    title.append(el('small',new Date(r.created).toLocaleString()+' · '+(r.plan?'Workforce':'Quick plan')+' · '+r.status))
+    title.append(el('small',new Date(r.created).toLocaleString()+' · '+(r.directBuild?'Prompt build':r.plan?'Workforce':'Quick plan')+' · '+r.status))
     open.append(title);item.append(open)
     if(r.status!=='running')item.append(button('Delete',async()=>{
       if(!confirm('Permanently delete this saved run?'))return
@@ -397,7 +454,7 @@ function orbit(){
 }
 function account(){
   if(!config.email&&config.serverless&&config.cloud){
-    try{sessionStorage.setItem('yk.brief',JSON.stringify(Object.fromEntries(['idea','audience','price','cost','fixed','notes'].map(k=>[k,$(k).value]))));sessionStorage.setItem('yk.next',full?'/workforce':'/founder')}catch{}
+    try{sessionStorage.setItem('yk.brief',JSON.stringify(Object.fromEntries(['idea','audience','price','cost','fixed','notes'].map(k=>[k,$(k).value]))));sessionStorage.setItem('yk.next',full?'/workforce':'/founder');sessionStorage.setItem('yk.path',direct?'direct':full?'full':'fast')}catch{}
     location.assign('/login');return
   }
   if(!config.email){
@@ -453,9 +510,8 @@ function account(){
 }
 $('account').onclick=()=>invoke(async()=>{config=await api('config');mode();account()})
 function connect(c){
-  config=c
-
-  mode()
+  config=c;if(!c.serverless&&direct){direct=false;full=true}
+  mode();team()
 }
 mode();team();orbit()
 api('config').then(c=>{
@@ -471,13 +527,13 @@ api('config').then(c=>{
 }).catch(()=>{$('privacy').textContent='Connection failed. Check availability to retry.'})
 
 try{
-  const draft=JSON.parse(sessionStorage.getItem('yk.brief')||'null')
+  const draft=JSON.parse(sessionStorage.getItem('yk.brief')||'null');const path=sessionStorage.getItem('yk.path');if(path){selectPath(path==='full'?true:path==='direct'?'direct':false);sessionStorage.removeItem('yk.path')}
   if(typeof draft?.idea==='string'){
     $('idea').value=draft.idea.trim().slice(0,750)
     $('audience').value=typeof draft.audience==='string'?draft.audience.slice(0,150):''
     for(const k of ['price','cost','fixed','notes'])if(typeof draft[k]==='string')$(k).value=draft[k]
     if(typeof draft.notes==='string')$('sources').open=!!draft.notes
-    $('handoff').textContent=$('audience').value?'Idea imported. Review the brief before starting.':'Idea imported. Add your first customers below to continue.'
+    $('handoff').textContent=$('audience').value?'Idea imported. Review the brief before starting.':'Prompt imported. Add optional context or build directly.'
     $('handoff').hidden=!$('idea').value
     sessionStorage.removeItem('yk.brief')
   }

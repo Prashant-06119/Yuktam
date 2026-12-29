@@ -479,3 +479,29 @@ test('Opt-in private custom build follows the twelve roles and checked product w
  }
  assert.equal(run.status,'complete');assert.equal(run.usage.length,14);assert.equal(run.custom.revision,1);assert.equal(run.autoPublish,false);assert.equal(run.publishPending,undefined)
 })
+
+test('Prompt-first project builds and revises directly, retains private state and checks ownership',async t=>{
+ fixture(t)
+ const cookie=(await call('auth/login',{email:'founder@example.org',password:'testing123'})).headers['Set-Cookie']
+ const send=async(route,body)=>{const r=await call(route,body,cookie);assert.ok(r.status<300,JSON.stringify(r.data));return r.data}
+ let run=await send('runs',{idea:'Build a study planner with private records',directBuild:true,workforce:true,autoPublish:true,growthAuto:true})
+ assert.equal(run.plan,undefined);assert.equal(run.directBuild,true);assert.equal(run.autoPublish,false);assert.equal(run.growthAuto,false)
+ assert.equal(run.conversation[0].state,'queued')
+ assert.match(run.brief.audience,/unconfirmed/)
+ const base='runs/'+run.id
+ run=await send(base+'/advance',{rev:run.rev})
+ assert.ok(run.venture);assert.equal(run.status,'running');assert.equal(run.customPending,run.brief.idea)
+ run=await send(base+'/advance',{rev:run.rev})
+ assert.equal(run.status,'complete');assert.equal(run.custom.revision,1);assert.equal(run.usage.length,2);assert.equal(run.conversation[0].state,'saved')
+ assert.equal(run.publicationId,undefined)
+ const old=run.rev
+ run=await send(base+'/custom-build',{rev:old,instruction:'Make navigation responsive',confirm:true})
+ assert.equal(run.conversation.at(-1).state,'queued')
+ assert.equal((await call(base+'/custom-build',{rev:old,instruction:'Overwrite stale revision',confirm:true},cookie)).status,409)
+ run=await send(base+'/advance',{rev:run.rev})
+ assert.equal(run.custom.revision,2);assert.equal(run.custom.history[0].revision,1);assert.deepEqual(run.conversation.map(t=>t.state),['saved','saved'])
+ const reload=await send(base)
+ assert.deepEqual(reload.conversation,run.conversation)
+ assert.equal((await call(base,undefined,'__Host-yk=other',{...env,BETA_EMAILS:''})).status,404)
+ assert.equal((await call('runs',{directBuild:true,idea:'short'},cookie)).status,400)
+})

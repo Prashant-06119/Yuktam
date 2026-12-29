@@ -19,6 +19,8 @@ jobs:
         run: npx --no-install playwright-core install --with-deps chromium
       - name: Verify legacy and modular app browser workflows
         run: CHROMIUM="$(node -p "require('playwright-core').chromium.executablePath()")" node custom-browser-smoke.cjs
+      - name: Verify conversational Founder workspace
+        run: CHROMIUM="$(node -p "require('playwright-core').chromium.executablePath()")" node founder-workspace-smoke.cjs
       - run: docker build -t yuktam-check .
       - run: docker pull node:24-alpine
       - run: node docker-check.js

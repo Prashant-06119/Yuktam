@@ -39,7 +39,7 @@ function releaseChecks(spec,id){
   return [...checks,'Compiled JavaScript syntax']
 }
 async function buildVenture(r,ask,signal){
-  const context={idea:r.brief.idea,audience:r.brief.audience,price:r.brief.price,scope:r.plan?.outputs?.product||r.steps[1],design:r.plan?.outputs?.design,developer:r.plan?.outputs?.developer,marketing:r.plan?.outputs?.marketing,growth:r.plan?.outputs?.growth}
+  const context={...(r.directBuild?{productInstruction:'Create a bounded product schema directly from the full founder prompt. Infer missing audience and workflow assumptions from the prompt, not a predefined startup template. Focus on the requested product; do not claim unverified market demand.'}:{}),idea:r.brief.idea,audience:r.brief.audience,price:r.brief.price,scope:r.plan?.outputs?.product||r.steps[1],design:r.plan?.outputs?.design,developer:r.plan?.outputs?.developer,marketing:r.plan?.outputs?.marketing,growth:r.plan?.outputs?.growth}
   let error
   for(let pass=0;pass<2;pass++){
     try{

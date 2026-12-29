@@ -8,7 +8,7 @@ const {generate}=require('../server')
 const {buildVenture,queueVenture,releaseChecks}=require('../venture-service')
 const {service:products,snapshot:publicSnapshot}=require('../hosted-products')
 const Venture=require('../venture'),Growth=require('../growth')
-const Custom=require('../custom-code')
+const Custom=require('../custom-code'),Workspace=require('../workspace-flow')
 const Studio=require('../studio/js/studio-core'),{refine}=require('../studio-refinement')
 const list=s=>(s||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean)
 const token='founder-v1'
@@ -71,7 +71,7 @@ async function step(r,env,routes,growthMaterial){
   if(r.ventureBuilding){
     await buildVenture(r,ask,signal)
     if(r.status==='complete'&&r.customAuto===true){
-      if(r.usage.length<planner.limit(r))Custom.queue(r,'Build the approved startup as a distinctive custom application with working record workflows.');else r.customNotice='No remaining AI calls for custom generation.'
+      if(r.usage.length<planner.limit(r))Custom.queue(r,r.directBuild?r.brief.idea:'Build the approved startup as a distinctive custom application with working record workflows.');else {r.customNotice='No remaining AI calls for custom generation.';Workspace.finish(r,'failed')}
       return
     }
     if(r.status==='complete'&&r.autoPublish===true&&r.plan?.approved===true){r.publishPending=true;r.status='running'}
@@ -106,10 +106,10 @@ async function advanceOnce(r,env,routes,patch,loadGrowth){
   if(r.busyUntil){
     if(r.customPending){Custom.stop(r,'Custom build interrupted. Previous revision retained.');delete r.busyUntil;return true}
     if(r.studio?.pending){delete r.studio.pending;r.studio.notice='AI refinement interrupted. Previous draft retained.';r.status='complete';delete r.busyUntil;return true}
-    r.status='failed';r.error='Interrupted. Check usage before retrying.';delete r.busyUntil
+    r.status='failed';Workspace.finish(r,'failed');r.error='Interrupted. Check usage before retrying.';delete r.busyUntil
     return true
   }
-  if(r.usage.length>=planner.limit(r)){if(r.customPending){Custom.stop(r,'Project budget reached. Previous revision retained.');return true}if(r.studio?.pending){delete r.studio.pending;r.studio.notice='AI budget reached. Previous draft retained.';r.status='complete';return true}r.status='failed';r.error='Project call budget reached.';return true}
+  if(r.usage.length>=planner.limit(r)){if(r.customPending){Custom.stop(r,'Project budget reached. Previous revision retained.');return true}if(r.studio?.pending){delete r.studio.pending;r.studio.notice='AI budget reached. Previous draft retained.';r.status='complete';return true}r.status='failed';Workspace.finish(r,'failed');r.error='Project call budget reached.';return true}
   r.busyUntil=Date.now()+175000
   const start=r.usage.length,reserved=Math.min(2*routes.length,planner.limit(r)-start)
   for(let i=0;i<reserved;i++)r.usage.push({role:r.steps.length,provider:'Interrupted',model:'unknown',input:null,output:null,usd:null})
@@ -119,9 +119,9 @@ async function advanceOnce(r,env,routes,patch,loadGrowth){
     const material=r.growthBuilding?await loadGrowth():null
     if(r.growthBuilding&&material.length<3){r.growthBuilding=false;r.status='complete'}
     else await step(r,env,routes,material)
-  }catch{r.status='failed';r.error=P.describeFailure(r.usage.at(-1)?.httpStatus)||(r.ventureBuilding&&r.usage.at(-1)?.validation?'Product build paused: '+r.usage.at(-1).validation:'Unable to finish this step. Check model access and JSON support.')}
+  }catch{r.status='failed';Workspace.finish(r,'failed');r.error=P.describeFailure(r.usage.at(-1)?.httpStatus)||(r.ventureBuilding&&r.usage.at(-1)?.validation?'Product build paused: '+r.usage.at(-1).validation:'Unable to finish this step. Check model access and JSON support.')}
   delete r.busyUntil
-  if(r.status==='running'&&!r.publishPending&&r.usage.length>=planner.limit(r)){r.status='failed';r.error='Project call budget reached.'}
+  if(r.status==='running'&&!r.publishPending&&r.usage.length>=planner.limit(r)){r.status='failed';Workspace.finish(r,'failed');r.error='Project call budget reached.'}
   return true
 }
 function patcher(rest,path,r){
@@ -309,9 +309,10 @@ async function handler(req,res,env){
       if(!routes.length)fail('AI is unavailable.',503)
       const b=await getBody(req)
       let run
-      try{run=F.create(b,'Cloud AI')}catch{fail('Check the brief, audience and costs.')}
-      if(b.workforce===true)planner.attach(run)
-      Object.assign(run,{customAuto:b.customAuto===true&&b.ventureAuto===true&&!!run.plan,privateAuto:b.privateAuto===true&&b.ventureAuto===true&&!!run.plan,ventureAuto:b.ventureAuto===true&&!!run.plan,autoPublish:b.customAuto!==true&&b.privateAuto!==true&&b.autoPublish===true&&b.ventureAuto===true&&!!run.plan,growthAuto:b.customAuto!==true&&b.privateAuto!==true&&b.growthAuto===true&&b.background===true&&workerEnabled(env)&&!!run.plan,background:b.background===true&&workerEnabled(env),search:!!env.TAVILY_API_KEY&&b.search===true,rev:randomUUID(),sync:'synced'})
+      try{run=b.directBuild===true?Workspace.create(b):F.create(b,'Cloud AI')}catch{fail('Check the brief, audience and costs.')}
+      if(!run.directBuild&&b.workforce===true)planner.attach(run)
+      if(run.directBuild)Object.assign(run,{background:b.background===true&&workerEnabled(env),search:false,rev:randomUUID(),sync:'synced'})
+      else Object.assign(run,{customAuto:b.customAuto===true&&b.ventureAuto===true&&!!run.plan,privateAuto:b.privateAuto===true&&b.ventureAuto===true&&!!run.plan,ventureAuto:b.ventureAuto===true&&!!run.plan,autoPublish:b.customAuto!==true&&b.privateAuto!==true&&b.autoPublish===true&&b.ventureAuto===true&&!!run.plan,growthAuto:b.customAuto!==true&&b.privateAuto!==true&&b.growthAuto===true&&b.background===true&&workerEnabled(env)&&!!run.plan,background:b.background===true&&workerEnabled(env),search:!!env.TAVILY_API_KEY&&b.search===true,rev:randomUUID(),sync:'synced'})
       if(await rest('rpc/yuktam_start','POST',{p_owner:owner,p_run:run,p_max:cap,p_sandbox:billing.enabled})!==true)fail('Daily AI run limit reached. Resets at midnight UTC.',429)
       return send(run,201)
     }
@@ -395,9 +396,9 @@ async function handler(req,res,env){
     if(!safeId(r.rev))fail('Open the original server to continue this legacy project.',409)
     const patch=patcher(rest,path,r)
     if(action==='cancel'&&['running','review'].includes(r.status)){
-      if(r.customPending){Custom.stop(r,'Custom build cancelled. Previous revision retained.');delete r.busyUntil;if(!await patch())fail('Project changed.',409);return send(r)}
+      if(r.customPending){Custom.stop(r,'Custom build cancelled. Previous revision retained.','cancelled');delete r.busyUntil;if(!await patch())fail('Project changed.',409);return send(r)}
       if(r.studio?.pending){delete r.studio.pending;r.studio.notice='AI refinement cancelled. Previous draft retained.';r.status='complete';delete r.busyUntil;if(!await patch())fail('Project changed.',409);return send(r)}
-      r.status='cancelled';delete r.busyUntil
+      r.status='cancelled';Workspace.finish(r,'cancelled');delete r.busyUntil
       if(r.plan)r.plan.status='cancelled'
     }else{
       if(action==='advance'&&r.status==='running'&&r.publishPending===true){
@@ -425,7 +426,7 @@ async function handler(req,res,env){
       }else if(action==='build'&&r.status==='complete'&&!r.app){
         r.building=true;r.status='running'
       }else if(action==='retry'&&['failed','cancelled'].includes(r.status)){
-        r.status='running';r.error=''
+        r.status='running';r.error='';if(r.directBuild&&!r.venture)Workspace.queue(r,r.brief.idea)
       }else fail('Check the latest project status.',409)
     }
     if(!await patch()){
